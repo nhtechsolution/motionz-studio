@@ -1,0 +1,21 @@
+{
+  "name": "motionz-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5183",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4183",
+    "server": "node server/index.js",
+    "start": "node server/index.js"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  }
+}

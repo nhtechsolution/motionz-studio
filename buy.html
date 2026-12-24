@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>লাইফটাইম প্ল্যান · MotionZ Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Anek+Bangla:wght@400..800&family=Baloo+Da+2:wght@500;600;700;800&family=Tiro+Bangla:ital@0;1&family=Noto+Serif+Bengali:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><span class="mark">M</span> MotionZ Pro</a>
+      <nav class="nav-links">
+        <a href="/">হোম</a>
+        <a href="/studio.html">স্টুডিও</a>
+        <a href="/quote.html">কোট মেকার</a>
+        <a href="/buy.html">কিনো</a>
+      </nav>
+      <div class="nav-cta" data-auth-area style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="block" style="padding-top:24px">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-kicker">দাম</div>
+          <h2>লাইফটাইম প্ল্যান — একবার পেমেন্ট, সারাজীবন</h2>
+          <p>মাসিক কোনো চার্জ নেই। নতুন অ্যানিমেশন এলে ফ্রি আপডেট।</p>
+        </div>
+        <div class="pricing">
+          <div class="price">
+            <h3>ফ্রি</h3>
+            <div class="amount">৳০</div>
+            <ul>
+              <li>প্রতিদিন ১টা ভিডিও</li>
+              <li>সব অ্যানিমেশন স্টাইল</li>
+              <li>৯:১৬, ১৬:৯, ১:১ সব ফরম্যাট</li>
+              <li>মিউজিক আর সাউন্ড ইফেক্ট</li>
+              <li>HD ভিডিও ডাউনলোড</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="/studio.html">ফ্রি শুরু করো</a>
+          </div>
+          <div class="price hot">
+            <h3>লাইফটাইম</h3>
+            <div class="amount">৳ ৮৯৯ <span style="font-size:.9rem;color:var(--muted);font-family:var(--font)">এককালীন</span></div>
+            <ul>
+              <li>আনলিমিটেড ভিডিও</li>
+              <li>নতুন অ্যানিমেশন এলে ফ্রি আপডেট</li>
+              <li>২টা ডিভাইসে চালানো যাবে</li>
+              <li>বাংলা + English</li>
+              <li>নিজের ছবি আর লোগো</li>
+              <li>প্রায়োরিটি সাপোর্ট</li>
+              <li>কোট মেকার ১০০% ফ্রি</li>
+            </ul>
+            <a class="btn btn-violet btn-block" href="#order">অর্ডার করো</a>
+            <div class="note">এককালীন পেমেন্ট, কোনো মাসিক চার্জ নেই।</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="order">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="sec-kicker">অর্ডার</div>
+          <h2>কীভাবে কিনবে</h2>
+        </div>
+        <div class="panel" style="max-width:640px;margin:0 auto">
+          <ol style="padding-left:20px;line-height:1.9">
+            <li>bKash / Nagad / Rocket-এ টাকা পাঠাও — আমাদের নম্বরে Send Money করো, বা ব্যাংকে ট্রান্সফার।</li>
+            <li>Transaction ID দাও — ফর্মে নম্বর আর Transaction ID দিয়ে অর্ডার করো।</li>
+            <li>Gmail দিয়ে চালাও — পেমেন্ট যাচাই হলে যে Gmail দিয়ে কিনেছ, সেটাতেই প্ল্যান চালু।</li>
+          </ol>
+
+          <div class="field" style="margin-top:14px">
+            <label>পেমেন্ট মাধ্যম</label>
+            <select id="payMethod">
+              <option value="bkash">bKash</option>
+              <option value="nagad">Nagad</option>
+              <option value="rocket">Rocket</option>
+              <option value="bank">ব্যাংক ট্রান্সফার</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="payPhone">তোমার নম্বর</label>
+            <input type="text" id="payPhone" placeholder="01XXXXXXXXX" />
+          </div>
+          <div class="field">
+            <label for="payTxn">Transaction ID</label>
+            <input type="text" id="payTxn" placeholder="TrxID" />
+          </div>
+          <div class="field">
+            <label for="payEmail">Gmail (যেটাতে প্ল্যান চালু হবে)</label>
+            <input type="email" id="payEmail" placeholder="you@gmail.com" />
+          </div>
+          <div class="field">
+            <label for="payDevice">ডিভাইস</label>
+            <input type="text" id="payDevice" readonly />
+          </div>
+          <button class="btn btn-primary btn-block" id="btnOrder" type="button" style="margin-top:12px">অর্ডার সাবমিট করো</button>
+          <p class="notice" id="orderNotice"></p>
+        </div>
+
+        <div class="panel" style="max-width:640px;margin:18px auto 0">
+          <h3 style="margin-top:0">পেমেন্ট তথ্য (ডেমো)</h3>
+          <p class="hint" style="margin-top:0">এটি একটি ডেমো অ্যাপ — আসল পেমেন্ট নেওয়া হয় না। যাচাইয়ের জন্য admin এক্টিভেশন বাটন আছে।</p>
+          <div class="row tight" style="margin-top:8px">
+            <button class="btn btn-sm btn-violet" id="btnDemoActivate" type="button">✅ ডেমো: প্ল্যান এক্টিভেট করো</button>
+            <a class="btn btn-sm" href="/account.html">অ্যাকাউন্ট দেখো</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getUser, login, addOrder, getDeviceId, bootstrap } from '/js/auth.js';
+    import { renderNav } from '/js/nav.js';
+
+    const $ = (id) => document.getElementById(id);
+    (async () => {
+      await bootstrap();
+      $('payDevice').value = getDeviceId();
+      const u = getUser();
+      if (u) $('payEmail').value = u.email;
+      renderNav();
+    })();
+
+    $('btnOrder').addEventListener('click', async () => {
+      const method = $('payMethod').value;
+      const phone = $('payPhone').value.trim();
+      const txn = $('payTxn').value.trim();
+      const email = $('payEmail').value.trim();
+      const notice = $('orderNotice');
+      if (!phone || !txn || !email) { notice.textContent = 'সব ফিল্ড পূরণ করো।'; notice.className = 'notice err'; return; }
+      const order = await addOrder({ method, phone, txn, email, amount: 899 });
+      if (!getUser()) await login(email);
+      notice.textContent = `অর্ডার সাবমিট হয়েছে (ID: ${order.id})। যাচাইয়ের পর প্ল্যান চালু হবে।`; notice.className = 'notice ok';
+      renderNav();
+    });
+
+    $('btnDemoActivate').addEventListener('click', async () => {
+      const email = $('payEmail').value.trim() || (getUser() && getUser().email);
+      if (!email) { $('orderNotice').textContent = 'Gmail দাও।'; $('orderNotice').className = 'notice err'; return; }
+      if (!getUser()) await login(email);
+      // find latest order for this email via server
+      let oid = null;
+      try {
+        const res = await fetch('/api/orders/all');
+        const data = await res.json();
+        const mine = (data.orders || []).filter((o) => o.email === email.toLowerCase()).sort((a,b) => b.createdAt - a.createdAt);
+        if (mine.length) oid = mine[0].id;
+      } catch { /* ignore */ }
+      if (!oid) {
+        // create an order first
+        const o = await addOrder({ method: 'bkash', phone: '01700000000', txn: 'DEMO', email, amount: 899 });
+        oid = o.id;
+      }
+      const deviceId = getDeviceId();
+      try {
+        const r = await fetch('/api/orders/' + encodeURIComponent(oid) + '/verify', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('mzp-token') || '') },
+          body: JSON.stringify({ status: 'verified', deviceId }),
+        });
+        if (!r.ok) throw new Error('verify failed');
+        await bootstrap();
+        $('orderNotice').textContent = 'প্ল্যান এক্টিভেট হয়েছে ✓ — অ্যাকাউন্ট দেখো।'; $('orderNotice').className = 'notice ok';
+        renderNav();
+      } catch (e) {
+        $('orderNotice').textContent = 'এক্টিভেশন ব্যর্থ: ' + e.message; $('orderNotice').className = 'notice err';
+      }
+    });
+  </script>
+  <script type="module" src="/js/nav.js"></script>
+</body>
+</html>

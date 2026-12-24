@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>কোট মেকার · MotionZ Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Anek+Bangla:wght@400..800&family=Baloo+Da+2:wght@500;600;700;800&family=Tiro+Bangla:ital@0;1&family=Noto+Serif+Bengali:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><span class="mark">M</span> MotionZ Pro</a>
+      <nav class="nav-links">
+        <a href="/">হোম</a>
+        <a href="/studio.html">স্টুডিও</a>
+        <a href="/quote.html">কোট মেকার</a>
+      </nav>
+      <div class="nav-cta" data-auth-area style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="quoteUpsell" class="notice" style="margin:12px 0"></div>
+    <div class="quote-shell">
+      <div class="left-col">
+        <section class="panel">
+          <h3>🖼️ কোট মেকার</h3>
+          <p class="hint" style="margin-top:0">ছবি দাও, প্রিমিয়াম কোট কার্ড নাও — ২৭টা টেমপ্লেট, ২৬টা বাংলা ফন্ট, পোস্ট/স্টোরি/স্কয়ারে HD PNG।</p>
+          <div class="field" style="margin-top:10px">
+            <label for="qText">কোট / লেখা</label>
+            <textarea id="qText" rows="3">নিজের যত্ন নেওয়াটাও জরুরি। 💛</textarea>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field">
+              <label for="qAuthor">নাম / পেজ</label>
+              <input type="text" id="qAuthor" value="প্রতিদিনের উক্তি" />
+            </div>
+            <div class="field">
+              <label for="qHandle">হ্যান্ডেল</label>
+              <input type="text" id="qHandle" value="@motionzstudio" />
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field">
+              <label for="qSize">সাইজ</label>
+              <select id="qSize">
+                <option value="post">পোস্ট · 1080×1080</option>
+                <option value="story">স্টোরি · 1080×1920</option>
+                <option value="portrait">পোর্ট্রেট · 1080×1350</option>
+                <option value="landscape">ল্যান্ডস্কেপ · 1200×630</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qTemplate">টেমপ্লেট</label>
+              <select id="qTemplate"></select>
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field">
+              <label for="qFont">ফন্ট</label>
+              <select id="qFont"></select>
+            </div>
+            <div class="field">
+              <label for="qAccent">অ্যাকসেন্ট রং</label>
+              <input type="color" id="qAccent" value="#9b8cff" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label for="qFontSize">লেখার সাইজ · <span id="qFontSizeLabel">100%</span></label>
+            <input type="range" id="qFontSize" min="0.7" max="1.4" step="0.05" value="1" />
+          </div>
+          <div class="row tight" style="margin-top:10px">
+            <label class="file-btn" id="qPhotoWrap" style="flex:1 1 200px">
+              <input type="file" id="qPhoto" accept="image/*" />
+              <span id="qPhotoLabel">🖼️ নিজের ছবি (ঐচ্ছিক)</span>
+            </label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:.88rem;color:var(--text)"><input type="checkbox" id="qRound" checked /> গোল ছবি</label>
+          </div>
+          <button class="btn btn-primary btn-block" id="qExport" type="button" style="margin-top:12px">⬇ HD PNG ডাউনলোড</button>
+          <p class="notice" id="qNotice"></p>
+        </section>
+      </div>
+
+      <section class="quote-canvas-shell">
+        <canvas id="qCanvas" width="1080" height="1080"></canvas>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/js/nav.js"></script>
+  <script type="module" src="/js/quote.js"></script>
+</body>
+</html>

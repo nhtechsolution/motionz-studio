@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>স্টুডিও · MotionZ Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Anek+Bangla:wght@400..800&family=Baloo+Da+2:wght@500;600;700;800&family=Tiro+Bangla:ital@0;1&family=Noto+Serif+Bengali:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><span class="mark">M</span> MotionZ Pro</a>
+      <nav class="nav-links">
+        <a href="/">হোম</a>
+        <a href="/studio.html">স্টুডিও</a>
+        <a href="/quote.html">কোট মেকার</a>
+      </nav>
+      <div class="nav-cta" data-auth-area style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="studio-shell">
+      <div class="left-col">
+        <!-- STEP 1 -->
+        <section class="panel">
+          <h3><span class="step-dot">১</span> স্ক্রিপ্ট আর ভয়েস দাও</h3>
+          <div class="field">
+            <label for="script">ভিডিওর স্ক্রিপ্ট</label>
+            <textarea id="script" rows="6" placeholder="এখানে তোমার স্ক্রিপ্ট পেস্ট করো…"></textarea>
+          </div>
+          <div class="row tight" style="margin-top:10px">
+            <button class="btn btn-primary btn-sm" id="btnAuto" type="button">⚡ অটো স্টোরিবোর্ড</button>
+            <button class="btn btn-sm" id="btnDemo" type="button">ডেমো স্ক্রিপ্ট</button>
+            <button class="btn btn-sm" id="btnPrompt" type="button">🤖 AI Prompt</button>
+            <button class="btn btn-sm" id="btnImgs" type="button">🖼️ সিনের ছবি</button>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <label class="file-btn" id="voiceWrap">
+              <input type="file" id="voice" accept="audio/*" />
+              <span id="voiceLabel">🎙️ ভয়েসওভার (MP3/WAV)</span>
+            </label>
+            <label class="file-btn" id="srtWrap">
+              <input type="file" id="srt" accept=".srt,text/plain" />
+              <span id="srtLabel">📝 SRT সাবটাইটেল (ঐচ্ছিক)</span>
+            </label>
+          </div>
+          <div class="row tight" style="margin-top:8px">
+            <button class="btn btn-sm btn-violet" id="btnVoiceToSrt" type="button">✨ ভয়েস → SRT (Gemini, বাংলা)</button>
+            <button class="btn btn-sm" id="btnVoiceToSrtWhisper" type="button">🧠 ভয়েস → SRT (Whisper, English)</button>
+            <span class="notice" id="voiceSrtLabel" style="margin:0"></span>
+          </div>
+          <div class="grid3" style="margin-top:10px">
+            <div class="field">
+              <label for="ratio">ফরম্যাট</label>
+              <select id="ratio">
+                <option value="9:16">৯:১৬ রিলস (1080×1920)</option>
+                <option value="16:9">১৬:৯ ইউটিউব (1920×1080)</option>
+                <option value="1:1">১:১ স্কয়ার (1080×1080)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="style">স্টাইল</label>
+              <select id="style"></select>
+            </div>
+            <div class="field">
+              <label>সাউন্ড</label>
+              <div class="row tight" style="gap:14px;padding-top:6px">
+                <label style="display:flex;gap:6px;align-items:center;font-size:.88rem;color:var(--text)"><input type="checkbox" id="music" checked /> মিউজিক</label>
+                <label style="display:flex;gap:6px;align-items:center;font-size:.88rem;color:var(--text)"><input type="checkbox" id="sfx" checked /> SFX</label>
+              </div>
+            </div>
+          </div>
+          <p class="hint">ভয়েস না দিলে লেখার দৈর্ঘ্য ধরে সময় ভাগ হবে। ভয়েস দিলে ভিডিওর সময় ঠিক ভয়েসের সাথে মিলবে।</p>
+          <p class="hint">🎬 সিনেমাটিক ভিডিও চাইলে স্টাইলে <b>“এআই ফটো সিনেমা”</b> বেছে নাও, তারপর “🖼️ সিনের ছবি” থেকে প্রতিটা সিনে ছবি দাও। ছবির ওপর ক্যামেরা মুভ, টাইটেল কার্ড, লেবেল আর সাবটাইটেল অটো বসবে।</p>
+        </section>
+
+        <!-- STEP 2 -->
+        <section class="panel">
+          <h3><span class="step-dot">২</span> স্টোরিবোর্ড <span class="badge" id="sceneInfo">০টা সিন</span></h3>
+          <div class="row tight">
+            <button class="btn btn-sm" id="btnAddScene" type="button">+ সিন যোগ করো</button>
+            <span class="hint" style="margin:0">প্রতিটা সিনের ধরন, লেখা আর সময় বদলাতে পারো।</span>
+          </div>
+          <div id="scenes"></div>
+        </section>
+
+        <!-- STEP 3 -->
+        <section class="panel">
+          <h3><span class="step-dot">৩</span> রেন্ডার ও ডাউনলোড</h3>
+          <p class="hint" style="margin-top:0">রেন্ডার বাস্তব সময়ে চলে — ভিডিওর দৈর্ঘ্য যত, তত সময় লাগবে। রেন্ডারের সময় ট্যাব খোলা রাখো।</p>
+          <p class="hint" id="quotaHint" style="margin:0 0 8px"></p>
+          <button class="btn btn-primary btn-block" id="btnExport" type="button">🎬 ভিডিও রেন্ডার করো</button>
+          <div class="progress" style="margin-top:12px"><i id="exportBar"></i></div>
+          <p class="notice" id="exportLabel"></p>
+          <div class="row tight" style="margin-top:8px">
+            <a class="btn btn-violet" id="downloadLink" style="display:none" href="#" download>ডাউনলোড</a>
+            <button class="btn btn-sm" id="btnFrame" type="button">🖼️ এই ফ্রেম PNG</button>
+          </div>
+          <p class="notice" id="notice"></p>
+        </section>
+      </div>
+
+      <!-- PREVIEW COLUMN -->
+      <aside class="preview-col">
+        <div class="preview-stage">
+          <div class="canvas-shell ratio-portrait" id="canvasShell">
+            <canvas id="canvas" width="1080" height="1920"></canvas>
+          </div>
+          <div class="transport">
+            <button class="btn btn-sm btn-primary" id="btnPlay" type="button" style="min-width:78px">▶ প্লে</button>
+            <input type="range" id="timeline" min="0" max="10" step="0.05" value="0" />
+            <span class="time" id="timeLabel">0:00.0 / 0:00.0</span>
+          </div>
+        </div>
+        <div class="panel" style="padding:14px 16px">
+          <div class="row tight" style="justify-content:space-between">
+            <span class="badge" id="ratioBadge">1080×1920</span>
+            <span class="badge" id="totalLabel">মোট 0:00.0</span>
+          </div>
+          <p class="hint">প্রিভিউ আর এক্সপোর্ট একই রেন্ডারার ব্যবহার করে, তাই যা দেখছো সেটাই ভিডিও হবে।</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- AI PROMPT MODAL -->
+  <div class="modal" id="promptModal">
+    <div class="modal-box">
+      <h3>🤖 AI Director Prompt</h3>
+      <p>প্রম্পট কপি করো, Claude / Google AI Studio / Gemini খুলে পেস্ট করো (ভয়েস অডিওও দিতে পারো), তারপর উত্তরটা নিচে পেস্ট করো।</p>
+      <textarea id="promptText" readonly style="min-height:150px"></textarea>
+      <div class="row tight" style="margin-top:10px">
+        <button class="btn btn-sm btn-primary" id="btnCopyPrompt" type="button">📋 প্রম্পট কপি করো</button>
+        <a class="btn btn-sm" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini ↗</a>
+        <a class="btn btn-sm" href="https://aistudio.google.com/" target="_blank" rel="noopener">AI Studio ↗</a>
+        <a class="btn btn-sm" href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="aiResponse">AI-র উত্তর (JSON) এখানে পেস্ট করো</label>
+        <textarea id="aiResponse" placeholder='{ "scenes": [ ... ] }'></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-sm" id="btnCloseModal" type="button">বন্ধ করো</button>
+        <button class="btn btn-sm btn-primary" id="btnApplyAI" type="button">স্টোরিবোর্ডে বসাও</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE IMAGES MODAL -->
+  <div class="modal" id="imgModal">
+    <div class="modal-box">
+      <h3>🖼️ সিনের ছবি (এআই ফটো সিনেমা)</h3>
+      <p>প্রতিটা সিনের জন্য AI দিয়ে ছবি বানাও, তারপর এখানে দাও। নিচের প্রম্পট কপি করে Gemini / AI Studio-তে দিলে রেফারেন্স ভিডিওর মতো সিনেমাটিক ছবি পাবে — সেই ছবি আপলোড করো। অথবা নিচে তোমার Gemini API key দিলে এখান থেকেই ছবি বানাবে।</p>
+      <div class="field">
+        <label for="geminiKey">Gemini API key (ঐচ্ছিক — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent)">AI Studio ↗</a> থেকে নাও)</label>
+        <input type="password" id="geminiKey" placeholder="AIza…" autocomplete="off" />
+      </div>
+      <div class="row tight" style="margin-top:10px">
+        <button class="btn btn-sm btn-primary" id="btnGenAll" type="button">✨ খালি সিনগুলোর ছবি বানাও</button>
+        <span class="notice" id="imgGenLabel" style="margin:0"></span>
+      </div>
+      <div id="imgList"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sm" id="btnCloseImg" type="button">বন্ধ করো</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/nav.js"></script>
+  <script type="module" src="/js/studio.js"></script>
+</body>
+</html>
