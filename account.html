@@ -31,13 +31,14 @@
           <h2>তোমার প্ল্যান ও ডিভাইস</h2>
         </div>
         <div id="accountBox" class="panel"></div>
+        <div id="brandBox" class="panel" style="margin-top:14px"></div>
         <div id="orderBox" class="panel" style="margin-top:14px"></div>
       </div>
     </section>
   </main>
 
   <script type="module">
-    import { getUser, getPlan, isPaid, isEntitled, getOrders, getDeviceId, removeDevice, registerDevice, logout, formatPlanName, bootstrap } from '/js/auth.js';
+    import { getUser, getPlan, isPaid, isEntitled, getOrders, getDeviceId, removeDevice, registerDevice, logout, formatPlanName, bootstrap, getBrandKit, saveBrandKit } from '/js/auth.js';
     import { renderNav } from '/js/nav.js';
 
     const $ = (id) => document.getElementById(id);
@@ -93,6 +94,31 @@
         render();
       });
       document.getElementById('btnLogout').addEventListener('click', async () => { await logout(); renderNav(); render(); });
+
+      // brand kit
+      const kit = await getBrandKit();
+      if (isEntitled()) {
+        brandBox.innerHTML = `
+          <h3 style="margin-top:0">ব্র্যান্ড কিট</h3>
+          <p class="hint">লোগো, অ্যাকসেন্ট কালার ও ফন্ট সেভ করো — কোট মেকারে অটো-অ্যাপ্লাই হবে।</p>
+          <div class="field"><label>অ্যাকসেন্ট কালার</label><input type="color" id="bkAccent" value="${kit && kit.accent ? kit.accent : '#9b8cff'}" /></div>
+          <div class="field"><label>ফন্ট</label><input type="text" id="bkFont" value="${kit && kit.font ? kit.font : 'Hind Siliguri'}" placeholder="Hind Siliguri" /></div>
+          <div class="field"><label>লোগো (URL বা data URL)</label><textarea id="bkLogo" rows="2" placeholder="https://.../logo.png">${kit && kit.logo ? kit.logo : ''}</textarea></div>
+          <button class="btn btn-sm btn-primary" id="btnSaveKit" type="button">সেভ করো</button>
+          <span class="notice" id="bkStatus" style="margin-left:8px"></span>
+        `;
+        document.getElementById('btnSaveKit').addEventListener('click', async () => {
+          const status = document.getElementById('bkStatus');
+          const saved = await saveBrandKit({
+            accent: document.getElementById('bkAccent').value,
+            font: document.getElementById('bkFont').value.trim(),
+            logo: document.getElementById('bkLogo').value.trim(),
+          });
+          status.textContent = saved ? '✅ সেভ হয়েছে' : '❌ সেভ ব্যর্থ';
+        });
+      } else {
+        brandBox.innerHTML = '<p class="hint">ব্র্যান্ড কিট পেইড প্ল্যানে পাওয়া যায়। <a href="/buy.html">আপগ্রেড করো</a></p>';
+      }
 
       // orders
       const orders = await getOrders();

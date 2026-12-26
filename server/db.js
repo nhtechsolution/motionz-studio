@@ -63,6 +63,14 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS brand_kits (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  logo TEXT,
+  accent TEXT,
+  font TEXT,
+  updated_at INTEGER NOT NULL
+);
 `);
 
 const MAX_DEVICES = 2;

@@ -695,6 +695,7 @@ async function exportVideo() {
   await auth.bootstrap();
   const deviceId = auth.getDeviceId();
   const plan = auth.getPlan();
+  const entitled = auth.isEntitled();
   if (plan.plan === 'lifetime' && !plan.deviceOk) {
     notice('এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)। অ্যাকাউন্ট থেকে একটা ডিভাইস সরাও।', 'err');
     return;
@@ -734,7 +735,8 @@ async function exportVideo() {
 
     const stream = canvasEl.captureStream(30);
     engine.dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 9000000, audioBitsPerSecond: 128000 });
+    const videoBits = entitled ? 9000000 : 2500000;
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: videoBits, audioBitsPerSecond: 128000 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const stopped = new Promise((res) => { rec.onstop = res; });
@@ -760,6 +762,16 @@ async function exportVideo() {
         const now = elapsed();
         const t = Math.max(0, Math.min(total - 0.001, now));
         drawAt(t);
+        if (!entitled) {
+          const cctx = canvasEl.getContext('2d');
+          cctx.save();
+          cctx.font = `700 ${Math.round(Math.min(w, h) * 0.04)}px sans-serif`;
+          cctx.fillStyle = 'rgba(255,255,255,0.35)';
+          cctx.textAlign = 'right';
+          cctx.textBaseline = 'bottom';
+          cctx.fillText('MotionZ Pro', w - 16, h - 16);
+          cctx.restore();
+        }
         const p = Math.max(0, Math.min(1, now / total));
         $('exportBar').style.width = (p * 100).toFixed(1) + '%';
         $('exportLabel').textContent = `রেন্ডার ${Math.round(p * 100)}% · ${w}×${h} · ${total.toFixed(1)} সে.`;
@@ -789,7 +801,8 @@ async function exportVideo() {
     currentT = 0;
     updateTimeUI(0);
     drawAt(0);
-    notice(`ভিডিও রেডি: ${w}×${h} · ${total.toFixed(1)} সে. · ${ext.toUpperCase()}`, 'ok');
+    notice(`ভিডিও রেডি: ${w}×${h} · ${total.toFixed(1)} সে. · ${ext.toUpperCase()}${entitled ? '' : ' · ফ্রি প্ল্যান (ওয়াটারমার্ক + 720p)'}`, 'ok');
+    try { await auth.recordExport(); } catch { /* ignore */ }
   } catch (err) {
     console.error(err);
     notice('রেন্ডার ব্যর্থ: ' + (err && err.message ? err.message : err), 'err');
@@ -1044,6 +1057,26 @@ function init() {
 
   // export
   $('btnExport').addEventListener('click', exportVideo);
+  $('btnSrt').addEventListener('click', () => {
+    if (!srtText) { notice('আগে SRT বানাও (ভয়েস → SRT)।', 'err'); return; }
+    const blob = new Blob([srtText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'motionz-subtitles.srt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    notice('SRT ডাউনলোড হয়েছে ✓', 'ok');
+  });
+  $('btnVtt').addEventListener('click', () => {
+    if (!srtText) { notice('আগে SRT বানাও (ভয়েস → SRT)।', 'err'); return; }
+    const vtt = 'WEBVTT\n\n' + srtText
+      .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+    const blob = new Blob([vtt], { type: 'text/vtt;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'motionz-subtitles.vtt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    notice('VTT ডাউনলোড হয়েছে ✓', 'ok');
+  });
   $('btnFrame').addEventListener('click', () => {
     if (!state.scenes.length) return;
     canvasEl.toBlob((blob) => {

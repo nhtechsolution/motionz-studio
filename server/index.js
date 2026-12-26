@@ -7,10 +7,11 @@ import authRoutes from './routes/auth.js';
 import orderRoutes from './routes/orders.js';
 import deviceRoutes from './routes/devices.js';
 import quotaRoutes from './routes/quota.js';
+import brandkitRoutes from './routes/brandkit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PORT = process.env.PORT || 3002;
+const PORT = (process.env.PORT && Number(process.env.PORT) > 0) ? Number(process.env.PORT) : 3002;
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
@@ -19,6 +20,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/quota', quotaRoutes);
+app.use('/api/brandkit', brandkitRoutes);
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 

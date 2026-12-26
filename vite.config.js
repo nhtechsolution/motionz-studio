@@ -18,6 +18,7 @@ export default defineConfig({
         quote: resolve(__dirname, 'quote.html'),
         buy: resolve(__dirname, 'buy.html'),
         account: resolve(__dirname, 'account.html'),
+        admin: resolve(__dirname, 'admin.html'),
       },
     },
   },

@@ -498,8 +498,32 @@ function init() {
         ? '✅ লাইফটাইম প্ল্যান — কোট মেকার ১০০% ফ্রি।'
         : (p.plan === 'lifetime' && !p.deviceOk)
           ? '⚠️ এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)। অ্যাকাউন্ট থেকে ডিভাইস সরাও।'
-          : '💡 কোট মেকার পেইড প্ল্যানে ১০০% ফ্রি। আপগ্রেড করো: /buy.html';
+          : '💡 কোট মেকার পেইড প্ল্যানে ১০০% ফ্রি (সব টেমপ্লেট, ফন্ট, ছবি)। আপগ্রেড করো: /buy.html';
       upsell.className = 'notice ' + (ok ? 'ok' : '');
+      // Full gate: free users get a limited template set + locked font/photo
+      if (ok) {
+        // apply brand kit if present
+        try {
+          const { getBrandKit } = await import('/js/auth.js');
+          const kit = await getBrandKit();
+          if (kit) {
+            if (kit.accent) { state.accent = kit.accent; $('qAccent').value = kit.accent; }
+            if (kit.font) { state.font = kit.font; $('qFont').value = kit.font; }
+            redraw();
+          }
+        } catch { /* ignore */ }
+      }
+      if (!ok) {
+        const tSel = $('qTemplate');
+        const allowed = ['night', 'emerald', 'paper', 'gold'];
+        Array.from(tSel.options).forEach((o) => {
+          if (!allowed.includes(o.value)) o.disabled = true;
+        });
+        if (!allowed.includes(tSel.value)) { tSel.value = 'night'; state.template = 'night'; }
+        $('qFont').disabled = true;
+        $('qPhoto').disabled = true;
+        if ($('qPhotoLabel')) $('qPhotoLabel').textContent = '🔒 পেইড প্ল্যানে ছবি আপলোড';
+      }
     }).catch(() => {});
   }
   // populate selects

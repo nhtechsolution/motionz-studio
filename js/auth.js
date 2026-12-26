@@ -185,6 +185,20 @@ export async function recordExport() {
   } catch { /* ignore */ }
 }
 
+export async function getBrandKit() {
+  try {
+    const data = await api('/brandkit');
+    return (data && data.brandKit) || null;
+  } catch { return null; }
+}
+
+export async function saveBrandKit(kit) {
+  try {
+    const data = await api('/brandkit', { method: 'POST', body: JSON.stringify(kit || {}) });
+    return data && data.brandKit;
+  } catch { return null; }
+}
+
 export function removeDeviceLocal(devId) { /* compat */ }
 
 export function formatPlanName(plan) {
