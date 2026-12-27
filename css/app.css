@@ -100,7 +100,7 @@ h1 .grad{background:linear-gradient(100deg,var(--pink),var(--violet) 45%,var(--c
 .hero-card.c2{top:120px;right:8%;animation-delay:1.2s}
 .hero-card.c3{bottom:30px;left:22%;animation-delay:2.4s}
 .hero-card.c4{bottom:50px;right:24%;animation-delay:.6s}
-@keyframes floatCard{0%,100%{transform:translateZ(60px) translateY(0) rotateY(0deg)}50%{transform:translateZ(90px) translateY(-18px) rotateY(6deg)}}
+@keyframes floatCard{0%,100%{transform:translateZ(60px) translateY(0) rotateY(0deg)}50%{transform:translateZ(80px) translateY(-14px) rotateY(2deg)}}
 
 /* SECTIONS */
 section.block{padding:74px 0}
@@ -261,22 +261,24 @@ input[type=color]{width:100%;height:38px;background:#ffffff;border:1px solid var
 
 /* ===== FULL-PAGE 3D LAYER ===== */
 section.block, .hero{ transform-style:preserve-3d; position:relative; }
-html.motion3d section.block, html.motion3d .hero{
+html.motion3d section.block{
   perspective:1400px;
   opacity:0;
   transform:perspective(1400px) translateY(80px) translateZ(-180px) rotateX(14deg);
   transition:opacity .9s ease, transform 1.1s cubic-bezier(.2,.7,.2,1);
   will-change:transform,opacity;
 }
-html.motion3d section.block.in3d, html.motion3d .hero.in3d{
+html.motion3d section.block.in3d{
   opacity:1;
   transform:perspective(1200px) translateY(0) translateZ(30px) rotateX(2deg);
 }
 /* persistent 3D float on sections after entrance */
-section.block.in3d, .hero.in3d{
+section.block.in3d{
   animation:sectionFloat 5s ease-in-out infinite;
 }
-section.block.in3d:nth-child(even), .hero.in3d:nth-child(even){ animation-delay:-2.5s; }
+section.block.in3d:nth-child(even){ animation-delay:-2.5s; }
+/* hero stays flat (crisp text); only hero-stage is 3D */
+.hero{ opacity:1; transform:none; }
 @keyframes sectionFloat{
   0%,100%{ transform:perspective(1200px) translateY(0) translateZ(30px) rotateX(2deg); }
   50%{ transform:perspective(1200px) translateY(-14px) translateZ(55px) rotateX(0deg); }
@@ -319,16 +321,15 @@ section.block::after{
 }
 /* floating 3D cubes as extra decor */
 .float-cube{
-  position:absolute; width:90px; height:90px; pointer-events:none; z-index:0; opacity:.6;
-  transform-style:preserve-3d; animation:cubeSpin 8s linear infinite;
-  filter:drop-shadow(0 12px 24px rgba(124,58,237,.4));
+  position:absolute; width:110px; height:110px; pointer-events:none; z-index:-1; opacity:.9;
+  transform-style:preserve-3d; animation:cubeSpin 6s linear infinite;
+  filter:drop-shadow(0 10px 20px rgba(124,58,237,.45));
 }
 .float-cube::before, .float-cube::after{
-  content:""; position:absolute; inset:0; border:2px solid rgba(124,58,237,.5); border-radius:12px;
-  background:linear-gradient(135deg, rgba(255,92,138,.35), rgba(124,58,237,.35));
-  backdrop-filter:blur(2px);
+  content:""; position:absolute; inset:0; border:3px solid rgba(124,58,237,.85); border-radius:12px;
+  background:linear-gradient(135deg, rgba(255,92,138,.7), rgba(124,58,237,.7));
 }
-.float-cube::after{ transform:rotate(45deg) translateZ(12px); opacity:.7; }
+.float-cube::after{ transform:rotate(45deg) translateZ(16px); opacity:.9; }
 @keyframes cubeSpin{ 0%{transform:rotateX(0) rotateY(0) rotateZ(0)} 100%{transform:rotateX(360deg) rotateY(360deg) rotateZ(180deg)} }
 /* showcase shots deeper 3D */
 .shot{ transform-style:preserve-3d; }
