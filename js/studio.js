@@ -696,6 +696,13 @@ async function exportVideo() {
   const deviceId = auth.getDeviceId();
   const plan = auth.getPlan();
   const entitled = auth.isEntitled();
+  // Demo video banate age sign up / login korte hobe.
+  if (!auth.getUser()) {
+    notice('ভিডিও বানাতে আগে সাইন আপ / লগইন করো — Gmail দিয়ে ফ্রি লগইন। লগইন করলে দিনে ১টা ভিডিও ফ্রি, লাইফটাইমে আনলিমিটেড।', 'err');
+    const loginBtn = document.querySelector('[data-auth-area] button');
+    if (loginBtn) loginBtn.click();
+    return;
+  }
   if (plan.plan === 'lifetime' && !plan.deviceOk) {
     notice('এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)। অ্যাকাউন্ট থেকে একটা ডিভাইস সরাও।', 'err');
     return;
@@ -708,15 +715,20 @@ async function exportVideo() {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (r.status === 401) notice('আগে লগইন করো — ভিডিও এক্সপোর্টের জন্য লগইন দরকার।', 'err');
-      else if (data.reason === 'daily_limit') notice('ফ্রি প্ল্যানে প্রতিদিন ১টা ভিডিও। আর বানাতে লাইফটাইম প্ল্যান কিনো (৳৮৯৯)।', 'err');
+      if (r.status === 401) {
+        notice('আগে লগইন করো — ভিডিও বানানোর জন্য সাইন আপ / লগইন দরকার।', 'err');
+        const loginBtn = document.querySelector('[data-auth-area] button');
+        if (loginBtn) loginBtn.click();
+      } else if (data.reason === 'daily_limit') notice('ফ্রি প্ল্যানে প্রতিদিন ১টা ভিডিও। আজকের কোটা শেষ — কাল আবার পারবে, বা লাইফটাইম প্ল্যান কিনো (৳৮৯৯)।', 'err');
       else if (data.reason === 'device_limit') notice(data.message || 'এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)।', 'err');
       else if (data.reason === 'device_mismatch') notice(data.message || 'ডিভাইস মিলছে না। আবার লগইন করো।', 'err');
       else notice(data.message || 'এক্সপোর্ট করা যায়নি।', 'err');
       return;
     }
   } catch (e) {
-    // fallback: allow (offline)
+    // Quota can't be checked right now: do not render without a server check.
+    notice('সার্ভারের সাথে যোগাযোগ করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করো।', 'err');
+    return;
   }
   if (playing) pausePlayback();
 
@@ -805,6 +817,20 @@ async function exportVideo() {
     drawAt(0);
     notice(`ভিডিও রেডি: ${w}×${h} · ${total.toFixed(1)} সে. · ${ext.toUpperCase()}${entitled ? '' : ' · ফ্রি প্ল্যান (ওয়াটারমার্ক + 720p)'}`, 'ok');
     try { await auth.recordExport(); } catch { /* ignore */ }
+    // Refresh the quota hint right after the free video is used.
+    const hint = $('quotaHint');
+    if (hint) {
+      if (entitled) hint.textContent = '✅ লাইফটাইম প্ল্যান — আনলিমিটেড ভিডিও।';
+      else {
+        try {
+          const r2 = await fetch('/api/quota?deviceId=' + encodeURIComponent(deviceId), { headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('mzp-token') || '') } });
+          const d2 = await r2.json();
+          hint.textContent = d2.canExport
+            ? 'ফ্রি প্ল্যান: আজ ১টা ভিডিও বাকি।'
+            : 'ফ্রি প্ল্যান: আজকের ১টা ভিডিও বানানো হয়ে গেছে। কাল আবার পারবে, বা লাইফটাইম প্ল্যান কিনো (৳৮৯৯)।';
+        } catch { /* keep old hint */ }
+      }
+    }
   } catch (err) {
     console.error(err);
     notice('রেন্ডার ব্যর্থ: ' + (err && err.message ? err.message : err), 'err');
@@ -1189,6 +1215,10 @@ function init() {
     const auth = await import('./auth.js');
     await auth.bootstrap();
     const p = auth.getPlan();
+    if (!auth.getUser()) {
+      el.textContent = '🔐 ভিডিও বানাতে আগে সাইন আপ / লগইন করো (Gmail দিয়ে ফ্রি)। লগইন করলে ফ্রি প্ল্যানে দিনে ১টা ভিডিও, লাইফটাইমে আনলিমিটেড।';
+      return;
+    }
     if (p.plan === 'lifetime') {
       if (!p.deviceOk) { el.textContent = '⚠️ এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)।'; return; }
       el.textContent = '✅ লাইফটাইম প্ল্যান — আনলিমিটেড ভিডিও।'; return;
@@ -1197,7 +1227,7 @@ function init() {
       const r = await fetch('/api/quota?deviceId=' + encodeURIComponent(auth.getDeviceId()), { headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('mzp-token') || '') } });
       const data = await r.json();
       const left = data.canExport ? 1 : 0;
-      el.textContent = left > 0 ? `ফ্রি প্ল্যান: আজ ${left}টা ভিডিও বাকি।` : 'ফ্রি প্ল্যান: আজকের কোটা শেষ। লাইফটাইম প্ল্যান কিনো।';
+      el.textContent = left > 0 ? 'ফ্রি প্ল্যান: আজ ১টা ভিডিও বাকি।' : 'ফ্রি প্ল্যান: আজকের ১টা ভিডিও বানানো হয়ে গেছে। কাল আবার পারবে, বা লাইফটাইম প্ল্যান কিনো (৳৮৯৯)।';
     } catch {
       el.textContent = 'ফ্রি প্ল্যান: প্রতিদিন ১টা ভিডিও।';
     }
