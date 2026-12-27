@@ -316,6 +316,8 @@ function getEntitlement(user, deviceId) {
   const devices = getDevices(user.id);
   const devicesMeta = getDevicesMeta(user.id);
   const base = { plan: planName, devices, devicesMeta, activatedAt, orderId, source, role: user.role || 'user' };
+  // Owner has full access, independent of plan row.
+  if (user.role === 'owner') return Object.assign(base, { plan: 'lifetime', deviceOk: true, entitled: true });
   if (planName === 'free') return Object.assign(base, { deviceOk: true, entitled: false });
 
   // Serial-key plan: a single-device key only works on the bound device.
