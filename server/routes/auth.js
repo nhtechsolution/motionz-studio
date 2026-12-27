@@ -36,7 +36,7 @@ router.post('/request-code', ipLimiter, emailLimiter, async (req, res) => {
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   saveEmailCode(email, code, 'login', 10 * 60 * 1000);
   const mail = await sendOtpEmail(email, code);
-  const devMode = allowDevOtp();
+  const devMode = allowDevOtp(req);
   const body = { ok: true, email, sent: !!mail.sent, devMode: !mail.sent && devMode, expiresIn: 600 };
   if (!mail.sent) {
     if (!devMode) return res.status(502).json({ ok: false, reason: 'mail_failed', error: 'কোড মেইলে পাঠানো যায়নি। পরে চেষ্টা করো।' });

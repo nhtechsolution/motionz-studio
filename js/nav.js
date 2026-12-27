@@ -66,7 +66,7 @@ function ensureModal() {
     document.getElementById('loginStep2').style.display = '';
     const msg = document.getElementById('loginSentMsg');
     if (r.devCode) {
-      msg.textContent = `মেইল পাঠানো হয়নি (ডেভ মোড)। তোমার কোড: ${r.devCode} — নিচে বসিয়ে লগইন করো।`;
+      msg.textContent = `মেইল পাঠানো হয়নি (শুধু localhost ডেভ মোড)। তোমার কোড: ${r.devCode} — নিচে বসিয়ে লগইন করো।`;
     } else {
       msg.textContent = `কোড পাঠানো হয়েছে ${r.email || email}-এ। স্প্যাম ফোল্ডারও দেখো। কোড ১০ মিনিট বৈধ।`;
     }

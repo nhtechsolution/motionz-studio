@@ -34,7 +34,7 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/payments', paymentRoutes);
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
-app.get('/api/config', (req, res) => res.json({ ok: true, ...publicConfig() }));
+app.get('/api/config', (req, res) => res.json({ ok: true, ...publicConfig(req) }));
 
 const distDir = path.join(__dirname, '..', 'dist');
 app.use(express.static(distDir));

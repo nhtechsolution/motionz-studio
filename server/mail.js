@@ -1,27 +1,85 @@
-// Email OTP delivery. Uses Resend HTTP API (via fetch) when RESEND_API_KEY is set.
-// If no mail provider is configured, the API returns the code in dev mode instead.
-export async function sendOtpEmail(email, code) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) return { sent: false };
-  const from = process.env.MAIL_FROM || 'MotionZ Pro <onboarding@resend.dev>';
+// Email OTP delivery.
+// Order: SMTP (SMTP_HOST) → Resend HTTP API (RESEND_API_KEY) → none (dev OTP on localhost only).
+import nodemailer from 'nodemailer';
+
+const SUBJECT = (code) => 'MotionZ Pro লগইন কোড: ' + code;
+
+const HTML = (code) => `<div style="font-family:Arial,sans-serif;line-height:1.6">
+  <h2>MotionZ Pro লগইন কোড</h2>
+  <p style="font-size:30px;letter-spacing:8px"><b>${code}</b></p>
+  <p>এই কোড ১০ মিনিটের জন্য বৈধ। কেউ আপনার কোড চাইলে তাকে দেবেন না।</p>
+  <p style="color:#777">Gmail ছাড়া অন্য মেইল দিয়ে MotionZ Pro-তে লগইন করা যায় না।</p>
+</div>`;
+
+let smtpTransport = null;
+let smtpKey = '';
+
+function getSmtpTransport() {
+  const port = Number(process.env.SMTP_PORT) || 587;
+  const secureEnv = String(process.env.SMTP_SECURE || '').toLowerCase();
+  const secure = secureEnv ? secureEnv === 'true' || secureEnv === '1' : port === 465;
+  const key = [process.env.SMTP_HOST, port, secure, process.env.SMTP_USER || ''].join('|');
+  if (smtpTransport && smtpKey === key) return smtpTransport;
+  smtpTransport = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure,
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' } : undefined,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+  });
+  smtpKey = key;
+  return smtpTransport;
+}
+
+function fromAddress() {
+  return process.env.MAIL_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || 'MotionZ Pro <no-reply@localhost>';
+}
+
+async function sendViaSmtp(email, code) {
+  try {
+    const info = await getSmtpTransport().sendMail({
+      from: fromAddress(),
+      to: email,
+      subject: SUBJECT(code),
+      text: `MotionZ Pro লগইন কোড: ${code}\n\nএই কোড ১০ মিনিটের জন্য বৈধ। কেউ আপনার কোড চাইলে তাকে দেবেন না।\nGmail ছাড়া অন্য মেইল দিয়ে MotionZ Pro-তে লগইন করা যায় না।`,
+      html: HTML(code),
+    });
+    const rejected = Array.isArray(info && info.rejected) ? info.rejected : [];
+    if (rejected.length) {
+      console.error('[mail] smtp rejected recipient:', email);
+      return { sent: false, via: 'smtp' };
+    }
+    return { sent: true, via: 'smtp' };
+  } catch (e) {
+    console.error('[mail] smtp failed:', (e && (e.code || e.message)) || 'unknown error');
+    return { sent: false, via: 'smtp' };
+  }
+}
+
+async function sendViaResend(email, code) {
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from,
+        from: process.env.MAIL_FROM || 'MotionZ Pro <onboarding@resend.dev>',
         to: [email],
-        subject: 'MotionZ Pro লগইন কোড: ' + code,
-        html: `<div style="font-family:Arial,sans-serif;line-height:1.6">
-          <h2>MotionZ Pro লগইন কোড</h2>
-          <p style="font-size:30px;letter-spacing:8px"><b>${code}</b></p>
-          <p>এই কোড ১০ মিনিটের জন্য বৈধ। কেউ আপনার কোড চাইলে তাকে দেবেন না।</p>
-          <p style="color:#777">Gmail ছাড়া অন্য মেইল দিয়ে MotionZ Pro-তে লগইন করা যায় না।</p>
-        </div>`,
+        subject: SUBJECT(code),
+        html: HTML(code),
       }),
     });
-    return { sent: res.ok };
-  } catch {
-    return { sent: false };
+    if (!res.ok) console.error('[mail] resend failed: status ' + res.status);
+    return { sent: res.ok, via: 'resend' };
+  } catch (e) {
+    console.error('[mail] resend failed:', (e && e.message) || 'network error');
+    return { sent: false, via: 'resend' };
   }
+}
+
+export async function sendOtpEmail(email, code) {
+  if (process.env.SMTP_HOST) return sendViaSmtp(email, code);
+  if (process.env.RESEND_API_KEY) return sendViaResend(email, code);
+  return { sent: false, via: null };
 }

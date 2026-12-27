@@ -1,7 +1,7 @@
 import express from 'express';
 import { db, normalizeEmail, createSerialKeys, now, audit } from '../db.js';
 import { requireAdmin, actorOf } from '../adminauth.js';
-import { allowDevOtp } from '../config.js';
+import { allowDevOtp, mailProvider } from '../config.js';
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -23,7 +23,8 @@ router.get('/stats', (req, res) => {
       keys: one('SELECT COUNT(*) AS c FROM serial_keys').c,
       keysUnused: one("SELECT COUNT(*) AS c FROM serial_keys WHERE status = 'unused'").c,
       projects: one('SELECT COUNT(*) AS c FROM projects').c,
-      devOtp: allowDevOtp(),
+      devOtp: allowDevOtp(req),
+      mailProvider: mailProvider() || 'none',
     },
   });
 });
