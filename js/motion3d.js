@@ -7,6 +7,26 @@
   const sections = Array.from(document.querySelectorAll('section.block, .hero'));
   const floaters = Array.from(document.querySelectorAll('.orb, .hero-card, .float-3d'));
 
+  // Inject visible floating 3D shapes into each section
+  sections.forEach((sec, i) => {
+    if (sec.querySelector('.float-cube')) return;
+    const c = document.createElement('div');
+    c.className = 'float-cube';
+    c.style.top = (15 + (i * 13) % 60) + '%';
+    c.style.left = (i % 2 === 0 ? 4 : 88) + '%';
+    c.style.animationDelay = (i * 0.7) + 's';
+    sec.style.position = sec.style.position || 'relative';
+    sec.appendChild(c);
+    const c2 = document.createElement('div');
+    c2.className = 'float-cube';
+    c2.style.width = '40px'; c2.style.height = '40px';
+    c2.style.top = (55 + (i * 9) % 30) + '%';
+    c2.style.right = (i % 2 === 0 ? 6 : 90) + '%';
+    c2.style.left = 'auto';
+    c2.style.animationDelay = (i * 1.1 + 2) + 's';
+    sec.appendChild(c2);
+  });
+
   // Entrance: add .in3d when section enters viewport
   const io = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
@@ -14,7 +34,9 @@
         e.target.classList.add('in3d');
       }
     });
-  }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+  }, { threshold: 0.05, rootMargin: '0px 0px 0px 0px' });
+  // fallback: never leave sections hidden
+  setTimeout(() => { sections.forEach((s) => s.classList.add('in3d')); }, 1400);
   sections.forEach((s) => io.observe(s));
 
   // Scroll-driven 3D depth for sections
