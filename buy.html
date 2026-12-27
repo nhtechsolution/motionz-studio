@@ -69,11 +69,16 @@
           <div class="sec-kicker">অর্ডার</div>
           <h2>কীভাবে কিনবে</h2>
         </div>
+
+        <div class="panel" style="max-width:640px;margin:0 auto 14px" id="payNumbers">
+          <p class="hint" style="margin:0">পেমেন্ট নম্বর লোড হচ্ছে…</p>
+        </div>
+
         <div class="panel" style="max-width:640px;margin:0 auto">
           <ol style="padding-left:20px;line-height:1.9">
-            <li>bKash / Nagad / Rocket-এ টাকা পাঠাও — আমাদের নম্বরে Send Money করো, বা ব্যাংকে ট্রান্সফার।</li>
+            <li>bKash / Nagad / Rocket-এ টাকা পাঠাও — নিচের নম্বরে Send Money করো, বা ব্যাংকে ট্রান্সফার।</li>
             <li>Transaction ID দাও — ফর্মে নম্বর আর Transaction ID দিয়ে অর্ডার করো।</li>
-            <li>Gmail দিয়ে চালাও — পেমেন্ট যাচাই হলে যে Gmail দিয়ে কিনেছ, সেটাতেই প্ল্যান চালু।</li>
+            <li>আগে Gmail দিয়ে লগইন করো — পেমেন্ট যাচাই হলে সেই Gmail-এ প্ল্যান চালু হবে।</li>
           </ol>
 
           <div class="field" style="margin-top:14px">
@@ -98,7 +103,7 @@
             <input type="email" id="payEmail" placeholder="you@gmail.com" />
           </div>
           <div class="field">
-            <label for="payDevice">ডিভাইস</label>
+            <label for="payDevice">ডিভাইস ফিঙ্গারপ্রিন্ট (এই পিসি)</label>
             <input type="text" id="payDevice" readonly />
           </div>
           <button class="btn btn-primary btn-block" id="btnOrder" type="button" style="margin-top:12px">অর্ডার সাবমিট করো</button>
@@ -106,73 +111,101 @@
         </div>
 
         <div class="panel" style="max-width:640px;margin:18px auto 0">
-          <h3 style="margin-top:0">পেমেন্ট তথ্য (ডেমো)</h3>
-          <p class="hint" style="margin-top:0">এটি একটি ডেমো অ্যাপ — আসল পেমেন্ট নেওয়া হয় না। যাচাইয়ের জন্য admin এক্টিভেশন বাটন আছে।</p>
-          <div class="row tight" style="margin-top:8px">
-            <button class="btn btn-sm btn-violet" id="btnDemoActivate" type="button">✅ ডেমো: প্ল্যান এক্টিভেট করো</button>
-            <a class="btn btn-sm" href="/account.html">অ্যাকাউন্ট দেখো</a>
+          <h3 style="margin-top:0">🔑 সিরিয়াল কী আছে?</h3>
+          <p class="hint" style="margin-top:0">অ্যাডমিন থেকে পাওয়া সিরিয়াল কী দিয়ে প্ল্যান চালু করো। কী শুধু এই পিসিতেই বাঁধা থাকবে — অন্য পিসিতে চলবে না।</p>
+          <div class="field">
+            <label for="serialKey">সিরিয়াল কী</label>
+            <input type="text" id="serialKey" placeholder="MZP-XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase" />
           </div>
+          <button class="btn btn-primary btn-block" id="btnRedeemKey" type="button" style="margin-top:10px">কী চালু করো</button>
+          <p class="notice" id="keyNotice"></p>
         </div>
       </div>
     </section>
   </main>
 
   <script type="module">
-    import { getUser, login, addOrder, getDeviceId, bootstrap } from '/js/auth.js';
+    import { getUser, addOrder, getDeviceId, bootstrap, activateSerialKey } from '/js/auth.js';
     import { renderNav } from '/js/nav.js';
 
     const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
     (async () => {
       await bootstrap();
       $('payDevice').value = getDeviceId();
       const u = getUser();
-      if (u) $('payEmail').value = u.email;
+      if (u) { $('payEmail').value = u.email; $('payEmail').readOnly = true; }
       renderNav();
+      loadPayNumbers();
     })();
 
+    async function loadPayNumbers() {
+      const box = $('payNumbers');
+      try {
+        const r = await fetch('/api/config');
+        const c = await r.json();
+        const n = c.paymentNumbers || {};
+        const rows = [];
+        if (n.bkash) rows.push(`<li><b>bKash:</b> ${esc(n.bkash)} (Send Money)</li>`);
+        if (n.nagad) rows.push(`<li><b>Nagad:</b> ${esc(n.nagad)} (Send Money)</li>`);
+        if (n.rocket) rows.push(`<li><b>Rocket:</b> ${esc(n.rocket)} (Send Money)</li>`);
+        if (n.bank) rows.push(`<li><b>ব্যাংক:</b> ${esc(n.bank)}</li>`);
+        const note = c.autoVerifyConfigured
+          ? 'অটো পেমেন্ট যাচাই চালু আছে — পেমেন্ট হলে প্ল্যান নিজে থেকেই চালু হবে।'
+          : 'পেমেন্ট যাচাই করে অ্যাডমিন প্ল্যান চালু করবে (বা গেটওয়ে ওয়েবহুক অটো চালু করবে)।';
+        box.innerHTML = `<h3 style="margin-top:0">পেমেন্ট নম্বর</h3>` +
+          (rows.length
+            ? `<ul style="line-height:1.9;padding-left:20px">${rows.join('')}</ul>`
+            : `<p class="hint" style="margin-top:0">পেমেন্ট নম্বর এখনো সেট করা নেই। সার্ভারের <b>.env</b> ফাইলে PAYMENT_BKASH / PAYMENT_NAGAD / PAYMENT_ROCKET / PAYMENT_BANK দাও।</p>`) +
+          `<p class="hint">${note}</p>`;
+      } catch {
+        box.innerHTML = '';
+      }
+    }
+
     $('btnOrder').addEventListener('click', async () => {
+      const notice = $('orderNotice');
+      if (!getUser()) {
+        notice.textContent = 'আগে উপরে 🔐 লগইন করো (একই Gmail দিয়ে), তারপর অর্ডার করো।';
+        notice.className = 'notice err';
+        return;
+      }
       const method = $('payMethod').value;
       const phone = $('payPhone').value.trim();
       const txn = $('payTxn').value.trim();
       const email = $('payEmail').value.trim();
-      const notice = $('orderNotice');
       if (!phone || !txn || !email) { notice.textContent = 'সব ফিল্ড পূরণ করো।'; notice.className = 'notice err'; return; }
-      const order = await addOrder({ method, phone, txn, email, amount: 899 });
-      if (!getUser()) await login(email);
-      notice.textContent = `অর্ডার সাবমিট হয়েছে (ID: ${order.id})। যাচাইয়ের পর প্ল্যান চালু হবে।`; notice.className = 'notice ok';
-      renderNav();
+      notice.textContent = 'অর্ডার জমা হচ্ছে…'; notice.className = 'notice';
+      try {
+        const data = await addOrder({ method, phone, txn, email, amount: 899 });
+        if (data.autoActivated) {
+          await bootstrap();
+          renderNav();
+          notice.textContent = `পেমেন্ট যাচাই হয়েছে ✓ প্ল্যান চালু হয়েছে (অর্ডার: ${data.order.id})।`;
+          notice.className = 'notice ok';
+        } else {
+          notice.textContent = `অর্ডার জমা হয়েছে (ID: ${data.order.id})। পেমেন্ট যাচাই হলে প্ল্যান চালু হবে।`;
+          notice.className = 'notice ok';
+        }
+      } catch (e) {
+        notice.textContent = e.message || 'অর্ডার জমা দেওয়া যায়নি।';
+        notice.className = 'notice err';
+      }
     });
 
-    $('btnDemoActivate').addEventListener('click', async () => {
-      const email = $('payEmail').value.trim() || (getUser() && getUser().email);
-      if (!email) { $('orderNotice').textContent = 'Gmail দাও।'; $('orderNotice').className = 'notice err'; return; }
-      if (!getUser()) await login(email);
-      // find latest order for this email via server
-      let oid = null;
-      try {
-        const res = await fetch('/api/orders/all');
-        const data = await res.json();
-        const mine = (data.orders || []).filter((o) => o.email === email.toLowerCase()).sort((a,b) => b.createdAt - a.createdAt);
-        if (mine.length) oid = mine[0].id;
-      } catch { /* ignore */ }
-      if (!oid) {
-        // create an order first
-        const o = await addOrder({ method: 'bkash', phone: '01700000000', txn: 'DEMO', email, amount: 899 });
-        oid = o.id;
-      }
-      const deviceId = getDeviceId();
-      try {
-        const r = await fetch('/api/orders/' + encodeURIComponent(oid) + '/verify', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('mzp-token') || '') },
-          body: JSON.stringify({ status: 'verified', deviceId }),
-        });
-        if (!r.ok) throw new Error('verify failed');
-        await bootstrap();
-        $('orderNotice').textContent = 'প্ল্যান এক্টিভেট হয়েছে ✓ — অ্যাকাউন্ট দেখো।'; $('orderNotice').className = 'notice ok';
-        renderNav();
-      } catch (e) {
-        $('orderNotice').textContent = 'এক্টিভেশন ব্যর্থ: ' + e.message; $('orderNotice').className = 'notice err';
-      }
+    $('btnRedeemKey').addEventListener('click', async () => {
+      const n = $('keyNotice');
+      await bootstrap();
+      if (!getUser()) { n.textContent = 'আগে উপরে 🔐 লগইন করো।'; n.className = 'notice err'; return; }
+      const key = $('serialKey').value.trim();
+      if (!key) { n.textContent = 'সিরিয়াল কী দাও।'; n.className = 'notice err'; return; }
+      n.textContent = 'কী যাচাই হচ্ছে…'; n.className = 'notice';
+      const r = await activateSerialKey(key);
+      if (!r.ok) { n.textContent = r.error || 'কী চালু করা যায়নি।'; n.className = 'notice err'; return; }
+      renderNav();
+      n.textContent = '✓ সিরিয়াল কী চালু হয়েছে — এই পিসিতে লাইফটাইম প্ল্যান সক্রিয়।';
+      n.className = 'notice ok';
     });
   </script>
   <script type="module" src="/js/nav.js"></script>

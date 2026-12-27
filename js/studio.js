@@ -708,8 +708,10 @@ async function exportVideo() {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (data.reason === 'daily_limit') notice('ফ্রি প্ল্যানে প্রতিদিন ১টা ভিডিও। আর বানাতে লাইফটাইম প্ল্যান কিনো (৳৮৯৯)।', 'err');
-      else if (data.reason === 'device_limit') notice('এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)।', 'err');
+      if (r.status === 401) notice('আগে লগইন করো — ভিডিও এক্সপোর্টের জন্য লগইন দরকার।', 'err');
+      else if (data.reason === 'daily_limit') notice('ফ্রি প্ল্যানে প্রতিদিন ১টা ভিডিও। আর বানাতে লাইফটাইম প্ল্যান কিনো (৳৮৯৯)।', 'err');
+      else if (data.reason === 'device_limit') notice(data.message || 'এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)।', 'err');
+      else if (data.reason === 'device_mismatch') notice(data.message || 'ডিভাইস মিলছে না। আবার লগইন করো।', 'err');
       else notice(data.message || 'এক্সপোর্ট করা যায়নি।', 'err');
       return;
     }
@@ -835,6 +837,31 @@ function applyRatio() {
   shell.classList.add(state.ratio === '9:16' ? 'ratio-portrait' : state.ratio === '16:9' ? 'ratio-landscape' : 'ratio-square');
   drawAt(currentT);
   updateInfo();
+}
+
+const CLOUD_PROJECT_KEY = 'mzs-cloud-project-id';
+let currentCloudProjectId = localStorage.getItem(CLOUD_PROJECT_KEY) || '';
+
+function applyProjectData(data) {
+  if (!data || typeof data !== 'object') return false;
+  if (typeof data.script === 'string') state.script = data.script;
+  if (SIZES[data.ratio]) state.ratio = data.ratio;
+  if (STYLES[data.style]) state.style = data.style;
+  state.music = data.music !== false;
+  state.sfx = data.sfx !== false;
+  if (Array.isArray(data.scenes)) state.scenes = data.scenes.map((s) => normalizeScene(s));
+  else state.scenes = parseScriptToScenes(state.script || '', {});
+  $('script').value = state.script;
+  fillStyleSelect();
+  $('ratio').value = state.ratio;
+  $('music').checked = state.music;
+  $('sfx').checked = state.sfx;
+  currentT = 0;
+  applyRatio();
+  renderScenes();
+  updatePreview(true);
+  save();
+  return true;
 }
 
 function runAuto() {
@@ -1176,6 +1203,82 @@ function init() {
     }
   }
   updateQuotaHint();
+
+  // cloud project sync
+  async function cloudSave() {
+    const auth = await import('./auth.js');
+    await auth.bootstrap();
+    const status = $('cloudStatus');
+    if (!auth.getUser()) { notice('ক্লাউডে সেভ করতে আগে লগইন করো (উপরে 🔐 লগইন)।', 'err'); return; }
+    if (!state.scenes.length) { notice('সেভ করার মতো কিছু নেই — আগে স্টোরিবোর্ড বানাও।', 'err'); return; }
+    const guess = (state.script || '').trim().split(/\n/)[0].slice(0, 40) || 'আমার প্রজেক্ট';
+    const name = prompt('প্রজেক্টের নাম:', guess);
+    if (name === null) return;
+    const scenes = state.scenes.map(({ img, ...rest }) => rest);
+    const data = { script: state.script, ratio: state.ratio, style: state.style, music: state.music, sfx: state.sfx, scenes };
+    status.textContent = 'সেভ হচ্ছে…'; status.className = 'notice';
+    const r = await auth.saveProject({ id: currentCloudProjectId || undefined, name: name.trim() || guess, data });
+    if (!r.ok) { status.textContent = r.error || 'সেভ ব্যর্থ'; status.className = 'notice err'; return; }
+    currentCloudProjectId = r.project.id;
+    localStorage.setItem(CLOUD_PROJECT_KEY, currentCloudProjectId);
+    status.textContent = '✓ ক্লাউডে সেভ হয়েছে'; status.className = 'notice ok';
+  }
+
+  async function openCloudLoad() {
+    const auth = await import('./auth.js');
+    await auth.bootstrap();
+    const box = $('cloudList');
+    $('cloudModal').classList.add('open');
+    if (!auth.getUser()) {
+      box.innerHTML = '<p class="notice err">আগে লগইন করো — উপরে 🔐 লগইন বাটনে চাপো।</p>';
+      return;
+    }
+    box.innerHTML = '<p class="hint">লোড হচ্ছে…</p>';
+    const list = await auth.listProjects();
+    if (!list.length) { box.innerHTML = '<p class="hint">এখনো কোনো প্রজেক্ট সেভ করা নেই।</p>'; return; }
+    box.innerHTML = '';
+    list.forEach((p) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap';
+      const info = document.createElement('div');
+      const nm = document.createElement('b'); nm.textContent = p.name;
+      const meta = document.createElement('div'); meta.className = 'hint'; meta.style.margin = '2px 0 0';
+      meta.textContent = new Date(p.updatedAt).toLocaleString('bn-BD') + ' · ' + Math.max(1, Math.round((p.size || 0) / 1024)) + ' KB';
+      info.append(nm, meta);
+      const acts = document.createElement('div');
+      acts.className = 'row tight'; acts.style.margin = '0';
+      const loadBtn = document.createElement('button');
+      loadBtn.className = 'btn btn-sm btn-primary'; loadBtn.type = 'button'; loadBtn.textContent = 'লোড করো';
+      loadBtn.addEventListener('click', async () => {
+        const r = await auth.loadProject(p.id);
+        if (!r.ok) { notice(r.error || 'লোড ব্যর্থ', 'err'); return; }
+        if (applyProjectData(r.project.data)) {
+          currentCloudProjectId = p.id;
+          localStorage.setItem(CLOUD_PROJECT_KEY, p.id);
+          $('cloudModal').classList.remove('open');
+          notice(`ক্লাউড থেকে লোড হয়েছে: ${p.name}`, 'ok');
+        } else {
+          notice('প্রজেক্ট ডেটা পড়া যায়নি।', 'err');
+        }
+      });
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-sm'; delBtn.type = 'button'; delBtn.textContent = 'ডিলিট';
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`"${p.name}" ডিলিট করবে?`)) return;
+        const r = await auth.deleteProject(p.id);
+        if (!r.ok) { notice(r.error || 'ডিলিট ব্যর্থ', 'err'); return; }
+        if (currentCloudProjectId === p.id) { currentCloudProjectId = ''; localStorage.removeItem(CLOUD_PROJECT_KEY); }
+        openCloudLoad();
+      });
+      acts.append(loadBtn, delBtn);
+      row.append(info, acts);
+      box.appendChild(row);
+    });
+  }
+  $('btnCloudSave').addEventListener('click', cloudSave);
+  $('btnCloudLoad').addEventListener('click', openCloudLoad);
+  $('btnCloseCloud').addEventListener('click', () => $('cloudModal').classList.remove('open'));
+  $('cloudModal').addEventListener('click', (e) => { if (e.target === $('cloudModal')) $('cloudModal').classList.remove('open'); });
 
   // save script periodically on unload
   window.addEventListener('beforeunload', () => {

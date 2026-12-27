@@ -1,4 +1,7 @@
-import { getUser, login, logout, getPlan, isPaid, formatPlanName, bootstrap } from './auth.js';
+import {
+  getUser, logout, getPlan, isPaid, isAdmin, formatPlanName, bootstrap,
+  requestCode, verifyCode, isGmailAddress,
+} from './auth.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,36 +13,88 @@ function ensureModal() {
   m.innerHTML = `
     <div class="modal-box">
       <h3>🔐 MotionZ Pro-তে লগইন</h3>
-      <p>Gmail দিয়ে লগইন করো। পেমেন্ট যাচাই হলে যে Gmail দিয়ে কিনেছ, সেটাতেই প্ল্যান চালু হবে।</p>
-      <div class="field">
-        <label for="loginEmail">Gmail</label>
-        <input type="email" id="loginEmail" placeholder="you@gmail.com" autocomplete="email" />
+      <p>শুধু আসল Gmail (@gmail.com) দিয়ে লগইন করা যায়। Temp mail কাজ করবে না। Gmail-এ ৬ ডিজিটের কোড পাঠানো হবে।</p>
+      <div id="loginStep1">
+        <div class="field">
+          <label for="loginEmail">Gmail</label>
+          <input type="email" id="loginEmail" placeholder="you@gmail.com" autocomplete="email" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-sm" id="btnCloseLogin" type="button">বন্ধ</button>
+          <button class="btn btn-sm btn-primary" id="btnSendCode" type="button">কোড পাঠাও</button>
+        </div>
+      </div>
+      <div id="loginStep2" style="display:none">
+        <p class="hint" id="loginSentMsg" style="margin:0 0 8px"></p>
+        <div class="field">
+          <label for="loginCode">৬ ডিজিটের কোড</label>
+          <input type="text" id="loginCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-sm" id="btnBackLogin" type="button">পিছনে</button>
+          <button class="btn btn-sm" id="btnResendCode" type="button">আবার পাঠাও</button>
+          <button class="btn btn-sm btn-primary" id="btnDoLogin" type="button">লগইন</button>
+        </div>
       </div>
       <p class="notice" id="loginNotice"></p>
-      <div class="modal-actions">
-        <button class="btn btn-sm" id="btnCloseLogin" type="button">বন্ধ</button>
-        <button class="btn btn-sm btn-primary" id="btnDoLogin" type="button">লগইন</button>
-      </div>
     </div>`;
   document.body.appendChild(m);
+
   m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('open'); });
+  const noticeEl = () => document.getElementById('loginNotice');
+  const setNotice = (msg, cls = '') => { const n = noticeEl(); n.textContent = msg || ''; n.className = 'notice ' + cls; };
+
   document.getElementById('btnCloseLogin').addEventListener('click', () => m.classList.remove('open'));
+  document.getElementById('btnBackLogin').addEventListener('click', () => {
+    document.getElementById('loginStep2').style.display = 'none';
+    document.getElementById('loginStep1').style.display = '';
+  });
+
+  async function sendCode() {
+    const email = document.getElementById('loginEmail').value.trim();
+    if (!isGmailAddress(email)) {
+      setNotice('শুধু আসল Gmail (@gmail.com) দাও। Temp mail চলবে না।', 'err');
+      return;
+    }
+    setNotice('কোড পাঠানো হচ্ছে…');
+    const btn = document.getElementById('btnSendCode');
+    btn.disabled = true;
+    const r = await requestCode(email);
+    btn.disabled = false;
+    if (!r.ok) { setNotice(r.error || 'কোড পাঠানো যায়নি', 'err'); return; }
+    document.getElementById('loginStep1').style.display = 'none';
+    document.getElementById('loginStep2').style.display = '';
+    const msg = document.getElementById('loginSentMsg');
+    if (r.devCode) {
+      msg.textContent = `মেইল পাঠানো হয়নি (ডেভ মোড)। তোমার কোড: ${r.devCode} — নিচে বসিয়ে লগইন করো।`;
+    } else {
+      msg.textContent = `কোড পাঠানো হয়েছে ${r.email || email}-এ। স্প্যাম ফোল্ডারও দেখো। কোড ১০ মিনিট বৈধ।`;
+    }
+    setNotice('');
+    const codeInput = document.getElementById('loginCode');
+    codeInput.value = '';
+    codeInput.focus();
+    if (r.devCode) codeInput.placeholder = r.devCode;
+  }
+
+  document.getElementById('btnSendCode').addEventListener('click', sendCode);
+  document.getElementById('btnResendCode').addEventListener('click', sendCode);
   document.getElementById('btnDoLogin').addEventListener('click', async () => {
-    const email = document.getElementById('loginEmail').value;
+    const email = document.getElementById('loginEmail').value.trim();
+    const code = document.getElementById('loginCode').value.trim();
+    if (!/^\d{6}$/.test(code)) { setNotice('৬ ডিজিটের কোড দাও।', 'err'); return; }
     const btn = document.getElementById('btnDoLogin');
     btn.disabled = true;
-    const r = await login(email);
+    const r = await verifyCode(email, code);
     btn.disabled = false;
-    const n = document.getElementById('loginNotice');
-    if (!r.ok) { n.textContent = r.error; n.className = 'notice err'; return; }
+    if (!r.ok) { setNotice(r.error || 'লগইন ব্যর্থ', 'err'); return; }
     const p = getPlan();
     if (p.plan === 'lifetime' && !p.deviceOk) {
-      n.textContent = 'লগইন হয়েছে, কিন্তু এই ডিভাইসে প্ল্যান চালু নয় (২ ডিভাইস লিমিট)।';
-      n.className = 'notice err';
+      setNotice('লগইন হয়েছে, কিন্তু এই ডিভাইসে প্ল্যান চালু নয়। অ্যাকাউন্ট থেকে ডিভাইস সরাও বা সিরিয়াল কী দাও।', 'err');
     } else {
-      n.textContent = 'লগইন হয়েছে ✓'; n.className = 'notice ok';
+      setNotice('লগইন হয়েছে ✓', 'ok');
     }
-    setTimeout(() => { m.classList.remove('open'); render(); }, 900);
+    setTimeout(() => { m.classList.remove('open'); location.reload(); }, 800);
   });
 }
 
@@ -51,9 +106,10 @@ async function render() {
   containers.forEach((c) => {
     c.innerHTML = '';
     if (user) {
+      const roleTag = user.role === 'owner' ? ' · মালিক' : user.role === 'admin' ? ' · অ্যাডমিন' : '';
       const badge = document.createElement('span');
       badge.className = 'badge';
-      badge.textContent = `${user.email.split('@')[0]} · ${formatPlanName(plan.plan)}`;
+      badge.textContent = `${user.email.split('@')[0]} · ${formatPlanName(plan.plan)}${roleTag}`;
       const acc = document.createElement('a');
       acc.className = 'btn btn-sm btn-ghost';
       acc.href = '/account.html';
@@ -62,18 +118,33 @@ async function render() {
       buy.className = 'btn btn-sm btn-violet';
       buy.href = '/buy.html';
       buy.textContent = isPaid() ? 'প্ল্যান' : 'আপগ্রেড';
+      const nodes = [badge, acc];
+      if (isAdmin()) {
+        const adm = document.createElement('a');
+        adm.className = 'btn btn-sm btn-ghost';
+        adm.href = '/admin.html';
+        adm.textContent = '⚙️ অ্যাডমিন';
+        nodes.push(adm);
+      }
+      nodes.push(buy);
       const out = document.createElement('button');
       out.className = 'btn btn-sm';
       out.textContent = 'লগআউট';
       out.addEventListener('click', async () => { await logout(); render(); location.reload(); });
-      c.append(badge, acc, buy, out);
+      nodes.push(out);
+      c.append(...nodes);
     } else {
       const loginBtn = document.createElement('button');
       loginBtn.className = 'btn btn-sm btn-primary';
       loginBtn.textContent = '🔐 লগইন';
       loginBtn.addEventListener('click', () => {
         ensureModal();
-        document.getElementById('loginModal').classList.add('open');
+        const modal = document.getElementById('loginModal');
+        document.getElementById('loginStep1').style.display = '';
+        document.getElementById('loginStep2').style.display = 'none';
+        document.getElementById('loginNotice').textContent = '';
+        document.getElementById('loginNotice').className = 'notice';
+        modal.classList.add('open');
         setTimeout(() => document.getElementById('loginEmail').focus(), 50);
       });
       const buy = document.createElement('a');

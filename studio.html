@@ -102,6 +102,11 @@
             <button class="btn btn-sm" id="btnSrt" type="button">📝 SRT ডাউনলোড</button>
             <button class="btn btn-sm" id="btnVtt" type="button">📝 VTT ডাউনলোড</button>
           </div>
+          <div class="row tight" style="margin-top:8px">
+            <button class="btn btn-sm btn-violet" id="btnCloudSave" type="button">☁️ ক্লাউডে সেভ</button>
+            <button class="btn btn-sm" id="btnCloudLoad" type="button">☁️ ক্লাউড থেকে লোড</button>
+            <span class="notice" id="cloudStatus" style="margin:0"></span>
+          </div>
           <p class="notice" id="notice"></p>
         </section>
       </div>
@@ -168,6 +173,18 @@
       <div id="imgList"></div>
       <div class="modal-actions">
         <button class="btn btn-sm" id="btnCloseImg" type="button">বন্ধ করো</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLOUD PROJECTS MODAL -->
+  <div class="modal" id="cloudModal">
+    <div class="modal-box">
+      <h3>☁️ ক্লাউড প্রজেক্ট</h3>
+      <p>তোমার সেভ করা প্রজেক্টগুলো যেকোনো ডিভাইস থেকে লোড করো। (ছবি ক্লাউডে যায় না — শুধু স্ক্রিপ্ট, স্টোরিবোর্ড ও সেটিংস।)</p>
+      <div id="cloudList"></div>
+      <div class="modal-actions">
+        <button class="btn btn-sm" id="btnCloseCloud" type="button">বন্ধ করো</button>
       </div>
     </div>
   </div>

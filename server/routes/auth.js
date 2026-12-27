@@ -1,28 +1,80 @@
 import express from 'express';
-import { getOrCreateUser, createSession, deleteSession, authFromReq, getEntitlement } from '../db.js';
-import { db } from '../db.js';
+import crypto from 'crypto';
+import {
+  db, getOrCreateUser, createSession, deleteSession, authFromReq, getEntitlement,
+  normalizeEmail, saveEmailCode, getLastCodeAge, verifyEmailCode, now, addDevice, touchDevice, getPlanRecord,
+} from '../db.js';
+import { sendOtpEmail } from '../mail.js';
+import { allowDevOtp } from '../config.js';
+import { rateLimit } from '../ratelimit.js';
+import { cleanDeviceId, uaLabel } from '../util.js';
 
 const router = express.Router();
 
+function pubUser(u) {
+  return { id: u.id, email: u.email, name: u.name, role: u.role || 'user' };
+}
+
+const ipLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, max: 40,
+  key: (req) => 'otp-ip:' + req.ip,
+});
+const emailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, max: 10,
+  key: (req) => 'otp-em:' + (normalizeEmail(req.body && req.body.email) || String((req.body && req.body.email) || '').toLowerCase()),
+  message: 'এই ইমেইলে অনেকবার কোড চাওয়া হয়েছে। এক ঘণ্টা পরে চেষ্টা করো।',
+});
+
+router.post('/request-code', ipLimiter, emailLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body && req.body.email);
+  if (!email) {
+    return res.status(400).json({ ok: false, reason: 'gmail_only', error: 'শুধু আসল Gmail (@gmail.com) দিয়ে লগইন করা যায়। Temp mail চলবে না।' });
+  }
+  if (getLastCodeAge(email) < 30 * 1000) {
+    return res.status(429).json({ ok: false, reason: 'cooldown', error: 'কোড এইমাত্র পাঠানো হয়েছে। ৩০ সেকেন্ড পরে আবার চেষ্টা করো।' });
+  }
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  saveEmailCode(email, code, 'login', 10 * 60 * 1000);
+  const mail = await sendOtpEmail(email, code);
+  const devMode = allowDevOtp();
+  const body = { ok: true, email, sent: !!mail.sent, devMode: !mail.sent && devMode, expiresIn: 600 };
+  if (!mail.sent) {
+    if (!devMode) return res.status(502).json({ ok: false, reason: 'mail_failed', error: 'কোড মেইলে পাঠানো যায়নি। পরে চেষ্টা করো।' });
+    body.devCode = code;
+  }
+  res.json(body);
+});
+
+router.post('/verify-code', ipLimiter, (req, res) => {
+  const { code } = req.body || {};
+  const email = normalizeEmail(req.body && req.body.email);
+  if (!email) {
+    return res.status(400).json({ ok: false, reason: 'gmail_only', error: 'শুধু আসল Gmail (@gmail.com) দিয়ে লগইন করা যায়।' });
+  }
+  if (!/^\d{6}$/.test(String(code || '').trim())) {
+    return res.status(400).json({ ok: false, error: '৬ ডিজিটের কোড দাও।' });
+  }
+  const v = verifyEmailCode(email, String(code).trim());
+  if (!v.ok) return res.status(400).json({ ok: false, error: v.error });
+
+  const user = getOrCreateUser(email);
+  db.prepare('UPDATE users SET email_verified = 1, email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?').run(now(), now(), user.id);
+
+  const did = cleanDeviceId(req.body && req.body.deviceId);
+  const planRow = getPlanRecord(user.id);
+  if (planRow && planRow.plan === 'lifetime' && did) {
+    const keyLocked = planRow.source === 'key' && planRow.order_id && String(planRow.order_id).startsWith('key:');
+    if (!keyLocked) addDevice(user.id, did, uaLabel(req.headers['user-agent']));
+  }
+
+  const token = createSession(user.id, did);
+  const ent = getEntitlement(user, did);
+  res.json({ ok: true, token, user: pubUser(user), plan: ent });
+});
+
+// Plain email login is disabled — Gmail OTP is required.
 router.post('/login', (req, res) => {
-  const { email, deviceId } = req.body || {};
-  const clean = String(email || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
-    return res.status(400).json({ ok: false, error: 'সঠিক Gmail দিন' });
-  }
-  const user = getOrCreateUser(clean);
-  const ent = getEntitlement(user, deviceId);
-  if (ent.plan === 'lifetime' && deviceId && !ent.devices.includes(deviceId) && ent.devices.length < 2) {
-    db.prepare('INSERT OR IGNORE INTO devices (user_id, device_id, created_at) VALUES (?,?,?)').run(user.id, deviceId, Date.now());
-  }
-  const token = createSession(user.id, deviceId);
-  const ent2 = getEntitlement(user, deviceId);
-  res.json({
-    ok: true,
-    token,
-    user: { id: user.id, email: user.email, name: user.name },
-    plan: { plan: ent2.plan, deviceOk: ent2.deviceOk, entitled: ent2.entitled, devices: ent2.devices, activatedAt: ent2.activatedAt, orderId: ent2.orderId },
-  });
+  res.status(400).json({ ok: false, reason: 'otp_required', error: 'লগইনের জন্য Gmail কোড দরকার। আগে কোড পাঠাও।' });
 });
 
 router.post('/logout', (req, res) => {
@@ -32,15 +84,16 @@ router.post('/logout', (req, res) => {
 });
 
 router.get('/me', (req, res) => {
-  const { user } = authFromReq(req);
+  const { user, session } = authFromReq(req);
   if (!user) return res.status(401).json({ ok: false, error: 'not_logged_in' });
-  const deviceId = req.query.deviceId || null;
-  const ent = getEntitlement(user, deviceId);
-  res.json({
-    ok: true,
-    user: { id: user.id, email: user.email, name: user.name },
-    plan: { plan: ent.plan, deviceOk: ent.deviceOk, entitled: ent.entitled, devices: ent.devices, activatedAt: ent.activatedAt, orderId: ent.orderId },
-  });
+  const given = cleanDeviceId(req.query.deviceId);
+  if (session && session.device_id && given && session.device_id !== given) {
+    return res.status(401).json({ ok: false, reason: 'device_changed', error: 'ডিভাইস বদলেছে, আবার লগইন করো।' });
+  }
+  const did = (session && session.device_id) || given || null;
+  if (did) touchDevice(user.id, did);
+  const ent = getEntitlement(user, did);
+  res.json({ ok: true, user: pubUser(user), plan: ent });
 });
 
 export default router;

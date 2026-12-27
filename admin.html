@@ -14,60 +14,258 @@
     <div class="wrap">
       <a class="brand" href="/"><span class="mark">M</span> MotionZ Pro · অ্যাডমিন</a>
       <nav class="nav-links"><a href="/">হোম</a><a href="/account.html">অ্যাকাউন্ট</a></nav>
+      <div class="nav-cta" data-auth-area style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
     </div>
   </header>
-  <main class="wrap" style="padding-top:24px">
-    <div class="panel">
-      <h3 style="margin-top:0">অ্যাডমিন টোকেন</h3>
-      <p class="hint">সার্ভারে ADMIN_TOKEN সেট থাকলে এখানে দাও (ঐচ্ছিক — ডেমোতে ফাঁকা রাখো)।</p>
+  <main class="wrap" style="padding-top:24px;padding-bottom:40px">
+    <div id="authPanel" class="panel">
+      <h3 style="margin-top:0">অ্যাডমিন অ্যাক্সেস</h3>
+      <p class="hint">উপরে owner/admin Gmail দিয়ে লগইন করলে টোকেন লাগবে না। অথবা নিচে অ্যাডমিন টোকেন দাও (ফাইল: <code>data/admin-token.txt</code>)।</p>
       <div class="row tight">
         <input type="password" id="adminToken" placeholder="admin token" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)" />
         <button class="btn btn-sm btn-primary" id="btnSaveToken" type="button">সেভ</button>
+        <button class="btn btn-sm" id="btnRecheck" type="button">লগইন হয়ে গেছে — আবার চেক করো</button>
       </div>
+      <p class="notice err" id="authNotice"></p>
     </div>
-    <div class="panel" style="margin-top:14px">
-      <div class="row tight" style="justify-content:space-between">
-        <h3 style="margin:0">অর্ডার লিস্ট</h3>
+
+    <div id="dash" style="display:none">
+      <div class="row tight" style="justify-content:space-between;margin:14px 0">
+        <h2 style="margin:0;font-size:1.2rem">ড্যাশবোর্ড</h2>
         <button class="btn btn-sm" id="btnRefresh" type="button">রিফ্রেশ</button>
       </div>
-      <div id="ordersBox" style="margin-top:12px"></div>
+      <div id="statsBox" class="panel"></div>
+
+      <div class="panel" style="margin-top:14px">
+        <h3 style="margin-top:0">অর্ডার</h3>
+        <div id="ordersBox" style="margin-top:12px"></div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <h3 style="margin-top:0">ইউজার</h3>
+        <div class="row tight">
+          <input type="text" id="userQuery" placeholder="Gmail দিয়ে খোঁজো…" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)" />
+          <button class="btn btn-sm" id="btnUserSearch" type="button">খোঁজো</button>
+        </div>
+        <div id="usersBox" style="margin-top:12px"></div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <h3 style="margin-top:0">🔑 সিরিয়াল কী বানাও</h3>
+        <p class="hint" style="margin-top:0">কী শুধু যে পিসিতে প্রথমবার চালু হবে সেখানেই বাঁধা থাকে। ১ ডিভাইস = এক পিসি।</p>
+        <div class="grid3">
+          <div class="field"><label for="keyCount">কতটি কী</label><input type="number" id="keyCount" min="1" max="50" value="1" /></div>
+          <div class="field"><label for="keyMaxDevices">ডিভাইস লক</label>
+            <select id="keyMaxDevices"><option value="1">১ ডিভাইস (এক পিসি)</option><option value="2">২ ডিভাইস</option></select>
+          </div>
+          <div class="field"><label for="keyDays">মেয়াদ (দিন, ০ = না)</label><input type="number" id="keyDays" min="0" max="3650" value="0" /></div>
+        </div>
+        <div class="field" style="margin-top:8px"><label for="keyNote">নোট (ঐচ্ছিক)</label><input type="text" id="keyNote" placeholder="যেমন: রফিক ভাই / অর্ডার ১২৩" /></div>
+        <button class="btn btn-sm btn-primary" id="btnGenKeys" type="button" style="margin-top:10px">কী বানাও</button>
+        <div id="keyGenResult" style="margin-top:10px"></div>
+        <div id="keysBox" style="margin-top:14px"></div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <h3 style="margin-top:0">অডিট লগ (শেষ ১০০)</h3>
+        <div id="auditBox" style="margin-top:10px"></div>
+      </div>
     </div>
   </main>
+
   <script type="module">
     const $ = (id) => document.getElementById(id);
-    const ADMIN_KEY = 'mzp-admin-token';
-    function token() { return localStorage.getItem(ADMIN_KEY) || ''; }
-    $('adminToken').value = token();
-    $('btnSaveToken').addEventListener('click', () => { localStorage.setItem(ADMIN_KEY, $('adminToken').value.trim()); alert('সেভ হয়েছে'); load(); });
-    $('btnRefresh').addEventListener('click', load);
+    const TOKEN_KEY = 'mzp-admin-token';
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const dt = (ms) => (ms ? new Date(ms).toLocaleString('bn-BD') : '—');
+    const statusBn = { unused: 'খালি', bound: 'ব্যবহৃত', revoked: 'বাতিল' };
 
-    async function load() {
-      const box = $('ordersBox');
-      box.innerHTML = 'লোড হচ্ছে…';
-      try {
-        const h = token() ? { 'x-admin-token': token() } : {};
-        const res = await fetch('/api/orders/all', { headers: h });
-        const data = await res.json();
-        if (!data.ok) { box.innerHTML = '<p class="notice err">' + (data.error || 'ব্যর্থ') + '</p>'; return; }
-        const orders = data.orders || [];
-        if (!orders.length) { box.innerHTML = '<p class="hint">কোনো অর্ডার নেই।</p>'; return; }
-        box.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:.85rem">' +
-          '<tr><th align="left">ID</th><th>ইমেইল</th><th>মাধ্যম</th><th>ট্রানজেকশন</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr>' +
-          orders.map((o) => `<tr>
-            <td>${o.id}</td><td>${o.email}</td><td>${o.method}</td><td>${o.txn}</td><td>${o.status}</td>
-            <td>${o.status === 'pending' ? `<button class="btn btn-sm btn-primary" data-verify="${o.id}">ভেরিফাই</button> <button class="btn btn-sm" data-reject="${o.id}">রিজেক্ট</button>` : '—'}</td>
-          </tr>`).join('') + '</table>';
-        box.querySelectorAll('[data-verify]').forEach((b) => b.addEventListener('click', async () => {
-          await fetch('/api/orders/' + b.getAttribute('data-verify') + '/verify', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, h), body: JSON.stringify({ status: 'verified' }) });
-          load();
-        }));
-        box.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async () => {
-          await fetch('/api/orders/' + b.getAttribute('data-reject') + '/verify', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, h), body: JSON.stringify({ status: 'rejected' }) });
-          load();
-        }));
-      } catch (e) { box.innerHTML = '<p class="notice err">' + e.message + '</p>'; }
+    function adminToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      const ut = localStorage.getItem('mzp-token');
+      if (ut) headers.Authorization = 'Bearer ' + ut;
+      const at = adminToken();
+      if (at) headers['x-admin-token'] = at;
+      const res = await fetch('/api' + path, Object.assign({}, opts, { headers }));
+      let data = {};
+      try { data = await res.json(); } catch { /* ignore */ }
+      if (!res.ok) {
+        const err = new Error(data.error || data.message || ('HTTP ' + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return data;
     }
-    load();
+
+    async function boot() {
+      $('adminToken').value = adminToken();
+      $('authNotice').textContent = '';
+      try {
+        await api('/admin/me');
+        $('authPanel').style.display = 'none';
+        $('dash').style.display = '';
+        await loadAll();
+      } catch (e) {
+        $('authPanel').style.display = '';
+        $('dash').style.display = 'none';
+        $('authNotice').textContent = 'অ্যাডমিন অ্যাক্সেস পাওয়া যায়নি: ' + (e.message || 'টোকেন দাও');
+      }
+    }
+
+    async function loadAll() {
+      const results = await Promise.allSettled([
+        api('/admin/stats'), api('/orders/all'), api('/admin/users?q=' + encodeURIComponent($('userQuery').value.trim())),
+        api('/admin/keys'), api('/admin/audit'),
+      ]);
+      const [st, od, us, ky, au] = results;
+      if (st.status === 'fulfilled') renderStats(st.value.stats);
+      if (od.status === 'fulfilled') renderOrders(od.value.orders || []);
+      if (us.status === 'fulfilled') renderUsers(us.value.users || []);
+      if (ky.status === 'fulfilled') renderKeys(ky.value.keys || []);
+      if (au.status === 'fulfilled') renderAudit(au.value.log || []);
+    }
+
+    function renderStats(s) {
+      const card = (label, val) => `<div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px"><div class="hint" style="margin:0">${label}</div><div style="font-size:1.35rem;font-weight:700">${val}</div></div>`;
+      $('statsBox').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+        ${card('মোট ইউজার', s.users)}${card('লাইফটাইম', s.lifetime)}${card('পেন্ডিং অর্ডার', s.ordersPending)}
+        ${card('ভেরিফাইড অর্ডার', s.ordersVerified)}${card('আয় (৳)', s.revenue)}${card('মোট কী', s.keys)}
+        ${card('খালি কী', s.keysUnused)}${card('ক্লাউড প্রজেক্ট', s.projects)}
+      </div><p class="hint">${s.devOtp ? '⚠️ ডেভ OTP চালু — কোড স্ক্রিনে দেখায় (মেইল সেট করা নেই)।' : '✅ মেইল OTP চালু।'}</p>`;
+    }
+
+    function renderOrders(orders) {
+      const box = $('ordersBox');
+      if (!orders.length) { box.innerHTML = '<p class="hint" style="margin:0">কোনো অর্ডার নেই।</p>'; return; }
+      box.innerHTML = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.84rem">' +
+        '<tr><th align="left">ID</th><th align="left">ইমেইল</th><th>মাধ্যম</th><th>ট্রানজেকশন</th><th>নম্বর</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr>' +
+        orders.map((o) => `<tr>
+          <td>${esc(o.id)}</td><td>${esc(o.email)}</td><td>${esc(o.method)}</td><td>${esc(o.txn)}</td><td>${esc(o.phone)}</td>
+          <td>${esc(o.status)}</td>
+          <td>${o.status === 'pending' ? `<button class="btn btn-sm btn-primary" data-verify="${esc(o.id)}" type="button">ভেরিফাই</button> <button class="btn btn-sm" data-reject="${esc(o.id)}" type="button">রিজেক্ট</button>` : '—'}</td>
+        </tr>`).join('') + '</table></div>';
+      box.querySelectorAll('[data-verify]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('পেমেন্ট যাচাই করে প্ল্যান চালু করবে?')) return;
+        b.disabled = true;
+        try { await api('/orders/' + b.getAttribute('data-verify') + '/verify', { method: 'POST', body: JSON.stringify({ status: 'verified' }) }); await loadAll(); }
+        catch (e) { alert(e.message); b.disabled = false; }
+      }));
+      box.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('এই অর্ডার রিজেক্ট করবে?')) return;
+        b.disabled = true;
+        try { await api('/orders/' + b.getAttribute('data-reject') + '/verify', { method: 'POST', body: JSON.stringify({ status: 'rejected' }) }); await loadAll(); }
+        catch (e) { alert(e.message); b.disabled = false; }
+      }));
+    }
+
+    function renderUsers(users) {
+      const box = $('usersBox');
+      if (!users.length) { box.innerHTML = '<p class="hint" style="margin:0">কোনো ইউজার নেই।</p>'; return; }
+      box.innerHTML = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.82rem">' +
+        '<tr><th align="left">ইমেইল</th><th>ভূমিকা</th><th>প্ল্যান</th><th>ডিভাইস</th><th>অর্ডার</th><th>তৈরি</th><th>অ্যাকশন</th></tr>' +
+        users.map((u) => `<tr>
+          <td>${esc(u.email)}</td>
+          <td><select data-role="${u.id}" style="padding:4px;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border)">
+            ${['user','admin','owner'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+          </select></td>
+          <td>${esc(u.plan)}${u.source ? ' · ' + esc(u.source) : ''}<br><button class="btn btn-sm" data-plan="${u.id}" data-to="${u.plan === 'lifetime' ? 'free' : 'lifetime'}" type="button">${u.plan === 'lifetime' ? 'ফ্রি করো' : 'লাইফটাইম দাও'}</button></td>
+          <td>${u.devices} <button class="btn btn-sm" data-reset="${u.id}" type="button">রিসেট</button></td>
+          <td>${u.orders}</td>
+          <td>${dt(u.createdAt)}</td>
+          <td>${u.verified ? '✅' : '—'}</td>
+        </tr>`).join('') + '</table></div>';
+      box.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('প্ল্যান বদলাবে?')) return;
+        try { await api('/admin/users/' + b.getAttribute('data-plan') + '/plan', { method: 'POST', body: JSON.stringify({ plan: b.getAttribute('data-to') }) }); await loadAll(); }
+        catch (e) { alert(e.message); }
+      }));
+      box.querySelectorAll('[data-role]').forEach((sel) => sel.addEventListener('change', async () => {
+        try { await api('/admin/users/' + sel.getAttribute('data-role') + '/role', { method: 'POST', body: JSON.stringify({ role: sel.value }) }); await loadAll(); }
+        catch (e) { alert(e.message); sel.blur(); await loadAll(); }
+      }));
+      box.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('এই ইউজারের সব ডিভাইস মুছে দেবে? সে নতুন পিসি যোগ করতে পারবে।')) return;
+        try { await api('/admin/users/' + b.getAttribute('data-reset') + '/reset-devices', { method: 'POST' }); await loadAll(); }
+        catch (e) { alert(e.message); }
+      }));
+    }
+
+    function renderKeys(keys) {
+      const box = $('keysBox');
+      if (!keys.length) { box.innerHTML = '<p class="hint" style="margin:0">এখনো কোনো কী বানানো হয়নি।</p>'; return; }
+      box.innerHTML = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.82rem">' +
+        '<tr><th align="left">কী</th><th>ডিভাইস</th><th>স্ট্যাটাস</th><th align="left">বাঁধা</th><th>মেয়াদ</th><th>তৈরি</th><th>অ্যাকশন</th></tr>' +
+        keys.map((k) => `<tr>
+          <td><code>${esc(k.key)}</code> <button class="btn btn-sm" data-copykey="${esc(k.key)}" type="button">কপি</button></td>
+          <td>${k.maxDevices}</td>
+          <td>${esc(statusBn[k.status] || k.status)}</td>
+          <td>${k.boundEmail ? esc(k.boundEmail) + '<br><span class="hint">' + esc((k.boundDeviceId || '').slice(0, 16)) + '…</span>' : '—'}</td>
+          <td>${k.expiresAt ? dt(k.expiresAt) : '—'}</td>
+          <td>${dt(k.createdAt)}</td>
+          <td>${k.status !== 'revoked' ? `<button class="btn btn-sm" data-revoke="${k.id}" type="button">বাতিল</button>` : '—'}</td>
+        </tr>`).join('') + '</table></div>';
+      box.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm('এই কী বাতিল করবে? বাঁধা থাকলে ইউজারের প্ল্যানও বন্ধ হবে।')) return;
+        try { await api('/admin/keys/' + b.getAttribute('data-revoke') + '/revoke', { method: 'POST', body: '{}' }); await loadAll(); }
+        catch (e) { alert(e.message); }
+      }));
+      bindCopy();
+    }
+
+    function bindCopy() {
+      document.querySelectorAll('[data-copykey]').forEach((b) => {
+        if (b.dataset.bound) return;
+        b.dataset.bound = '1';
+        b.addEventListener('click', async () => {
+          const txt = b.getAttribute('data-copykey');
+          let ok = false;
+          try { await navigator.clipboard.writeText(txt); ok = true; } catch { ok = false; }
+          b.textContent = ok ? '✓ কপি' : 'কপি ব্যর্থ';
+          setTimeout(() => { b.textContent = 'কপি'; }, 1500);
+        });
+      });
+    }
+
+    function renderAudit(log) {
+      const box = $('auditBox');
+      if (!log.length) { box.innerHTML = '<p class="hint" style="margin:0">কোনো লগ নেই।</p>'; return; }
+      box.innerHTML = '<div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table style="width:100%;border-collapse:collapse;font-size:.78rem">' +
+        '<tr><th align="left">সময়</th><th align="left">কে</th><th align="left">কাজ</th><th align="left">টার্গেট</th></tr>' +
+        log.map((l) => `<tr><td>${dt(l.createdAt)}</td><td>${esc(l.actor || '')}</td><td>${esc(l.action)}</td><td>${esc(l.target || '')}${l.meta ? ' <span class="hint">' + esc(JSON.stringify(l.meta)).slice(0, 80) + '</span>' : ''}</td></tr>`).join('') +
+        '</table></div>';
+    }
+
+    $('btnSaveToken').addEventListener('click', () => {
+      localStorage.setItem(TOKEN_KEY, $('adminToken').value.trim());
+      boot();
+    });
+    $('btnRecheck').addEventListener('click', boot);
+    $('btnRefresh').addEventListener('click', loadAll);
+    $('btnUserSearch').addEventListener('click', loadAll);
+    $('userQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadAll(); });
+    $('btnGenKeys').addEventListener('click', async () => {
+      const body = {
+        count: Number($('keyCount').value) || 1,
+        maxDevices: Number($('keyMaxDevices').value) || 1,
+        note: $('keyNote').value.trim(),
+        expiresInDays: Number($('keyDays').value) || 0,
+      };
+      try {
+        const d = await api('/admin/keys', { method: 'POST', body: JSON.stringify(body) });
+        $('keyGenResult').innerHTML = `<p class="notice ok">${d.keys.length}টি কী তৈরি হয়েছে — কপি করে ইউজারকে দাও:</p>` +
+          d.keys.map((k) => `<div style="margin:6px 0"><code>${esc(k.key)}</code> <button class="btn btn-sm" data-copykey="${esc(k.key)}" type="button">কপি</button></div>`).join('');
+        bindCopy();
+        $('keyNote').value = '';
+        await loadAll();
+      } catch (e) {
+        $('keyGenResult').innerHTML = `<p class="notice err">${esc(e.message)}</p>`;
+      }
+    });
+
+    boot();
   </script>
+  <script type="module" src="/js/nav.js"></script>
 </body>
 </html>

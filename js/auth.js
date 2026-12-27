@@ -1,19 +1,90 @@
-// MotionZ Pro — auth / plan / quota module (backed by real backend API).
+// MotionZ Pro — auth / plan / quota / device / project module (backed by real backend API).
 const API = '/api';
 const TOKEN_KEY = 'mzp-token';
 const DEVICE_KEY = 'mzp-device-id';
 const MAX_DEVICES = 2;
 
 let cachedUser = null;
-let cachedPlan = null; // { plan, deviceOk, entitled, devices, activatedAt, orderId }
+let cachedPlan = null; // { plan, deviceOk, entitled, devices, devicesMeta, activatedAt, orderId, source, role }
+let devicePromise = null;
+
+/* ---------- device fingerprint ---------- */
+function simpleHash(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i; h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+function deviceTraits() {
+  const parts = [];
+  try {
+    const n = navigator;
+    parts.push('ua:' + (n.userAgent || ''));
+    parts.push('plat:' + (n.platform || ''));
+    parts.push('cpu:' + (n.hardwareConcurrency || 0));
+    parts.push('mem:' + (n.deviceMemory || 0));
+    parts.push('lang:' + ((n.languages && n.languages.join(',')) || n.language || ''));
+    parts.push('screen:' + screen.width + 'x' + screen.height + 'x' + (screen.colorDepth || 0) + 'x' + (window.devicePixelRatio || 1));
+    parts.push('tz:' + new Date().getTimezoneOffset() + ':' + (Intl.DateTimeFormat().resolvedOptions().timeZone || ''));
+    parts.push('touch:' + (n.maxTouchPoints || 0));
+    const cv = document.createElement('canvas');
+    cv.width = 240; cv.height = 60;
+    const g = cv.getContext('2d');
+    if (g) {
+      g.textBaseline = 'top';
+      g.font = '16px Arial';
+      g.fillStyle = '#f60'; g.fillRect(0, 0, 120, 24);
+      g.fillStyle = '#069'; g.fillText('MotionZ-Device-2026', 4, 4);
+      parts.push('cv:' + cv.toDataURL());
+    }
+    const wc = document.createElement('canvas');
+    const gl = wc.getContext('webgl') || wc.getContext('experimental-webgl');
+    if (gl) {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) parts.push('gl:' + gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) + '/' + gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL));
+    }
+  } catch { /* partial traits are still useful */ }
+  return parts.join('|');
+}
+
+async function computeFingerprint() {
+  const traits = deviceTraits();
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(traits));
+    const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    return 'fp_' + hex.slice(0, 32);
+  } catch {
+    const h = simpleHash(traits) + simpleHash(traits.split('').reverse().join('')) + simpleHash(String(traits.length));
+    return 'fp_' + h.slice(0, 32);
+  }
+}
+
+// Stable browser/device fingerprint (canvas + WebGL + hardware + locale traits).
+export async function ensureDeviceId() {
+  if (!devicePromise) {
+    devicePromise = (async () => {
+      const fp = await computeFingerprint();
+      localStorage.setItem(DEVICE_KEY, fp);
+      return fp;
+    })().catch(() => {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+        localStorage.setItem(DEVICE_KEY, id);
+      }
+      return id;
+    });
+  }
+  return devicePromise;
+}
 
 export function getDeviceId() {
-  let id = localStorage.getItem(DEVICE_KEY);
-  if (!id) {
-    id = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
-    localStorage.setItem(DEVICE_KEY, id);
-  }
-  return id;
+  return localStorage.getItem(DEVICE_KEY) || '';
 }
 
 function getToken() { return localStorage.getItem(TOKEN_KEY); }
@@ -27,7 +98,7 @@ async function api(path, opts = {}) {
   let data = null;
   try { data = await res.json(); } catch { data = null; }
   if (!res.ok) {
-    const err = new Error((data && (data.error || data.message)) || ('HTTP ' + res.status));
+    const err = new Error((data && (data.error || data.message || data.reason)) || ('HTTP ' + res.status));
     err.status = res.status;
     err.data = data;
     throw err;
@@ -36,37 +107,45 @@ async function api(path, opts = {}) {
 }
 
 export async function bootstrap() {
+  const deviceId = await ensureDeviceId();
   const token = getToken();
   if (!token) { cachedUser = null; cachedPlan = null; return { user: null, plan: null }; }
   try {
-    const deviceId = getDeviceId();
     const data = await api('/auth/me?deviceId=' + encodeURIComponent(deviceId));
     cachedUser = data.user;
     cachedPlan = data.plan;
     return { user: cachedUser, plan: cachedPlan };
   } catch (e) {
-    // invalid/expired token
-    setToken(null);
-    cachedUser = null;
-    cachedPlan = null;
-    return { user: null, plan: null };
+    if (e.status === 401) {
+      // invalid/expired token or device changed → require fresh OTP login
+      setToken(null);
+      cachedUser = null;
+      cachedPlan = null;
+    }
+    return { user: cachedUser, plan: cachedPlan };
   }
 }
 
 export function getUser() { return cachedUser; }
 
+export function getRole() { return (cachedUser && cachedUser.role) || 'guest'; }
+export function isOwner() { return getRole() === 'owner'; }
+export function isAdmin() { const r = getRole(); return r === 'owner' || r === 'admin'; }
+
 export function getPlan() {
   const user = cachedUser;
-  if (!user) return { plan: 'guest', user: null, record: null, deviceOk: true };
-  const p = cachedPlan || { plan: 'free', deviceOk: true, entitled: false, devices: [], activatedAt: null, orderId: null };
+  if (!user) return { plan: 'guest', user: null, record: null, deviceOk: true, role: 'guest' };
+  const p = cachedPlan || { plan: 'free', deviceOk: true, entitled: false, devices: [], devicesMeta: [], activatedAt: null, orderId: null, source: null, role: user.role || 'user' };
   const record = {
     plan: p.plan,
     activatedAt: p.activatedAt ? Number(p.activatedAt) : null,
     email: user.email,
     devices: p.devices || [],
+    devicesMeta: p.devicesMeta || [],
     orderId: p.orderId || null,
+    source: p.source || null,
   };
-  return { plan: p.plan || 'free', user, record, deviceOk: p.deviceOk !== false };
+  return { plan: p.plan || 'free', user, record, deviceOk: p.deviceOk !== false, role: p.role || user.role || 'user' };
 }
 
 export function isPaid() { return getPlan().plan === 'lifetime'; }
@@ -76,19 +155,39 @@ export function isEntitled() {
   return p.plan === 'lifetime' && p.deviceOk !== false;
 }
 
-export async function login(email) {
-  const clean = String(email || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return { ok: false, error: 'সঠিক Gmail দিন' };
+/* ---------- Gmail OTP login ---------- */
+const GMAIL_RE = /^[a-zA-Z0-9][a-zA-Z0-9._%+-]{1,62}[a-zA-Z0-9]@(gmail\.com|googlemail\.com)$/i;
+
+export function isGmailAddress(email) {
+  return GMAIL_RE.test(String(email || '').trim());
+}
+
+export async function requestCode(email) {
   try {
-    const deviceId = getDeviceId();
-    const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: clean, deviceId }) });
+    const data = await api('/auth/request-code', { method: 'POST', body: JSON.stringify({ email }) });
+    return Object.assign({ ok: true }, data);
+  } catch (e) {
+    return { ok: false, error: e.message || 'কোড পাঠানো যায়নি', reason: e.data && e.data.reason };
+  }
+}
+
+export async function verifyCode(email, code) {
+  try {
+    const deviceId = await ensureDeviceId();
+    const data = await api('/auth/verify-code', { method: 'POST', body: JSON.stringify({ email, code, deviceId }) });
     setToken(data.token);
     cachedUser = data.user;
     cachedPlan = data.plan;
     return { ok: true, user: data.user };
   } catch (e) {
-    return { ok: false, error: e.message || 'লগইন ব্যর্থ' };
+    return { ok: false, error: e.message || 'লগইন ব্যর্থ', reason: e.data && e.data.reason };
   }
+}
+
+// Legacy helper: plain email login is no longer allowed; a code is required.
+export async function login(email, code) {
+  if (code) return verifyCode(email, code);
+  return { ok: false, needCode: true, error: 'আগে Gmail কোড পাঠাও।' };
 }
 
 export async function logout() {
@@ -98,93 +197,118 @@ export async function logout() {
   cachedPlan = null;
 }
 
+/* ---------- devices ---------- */
 export async function registerDevice() {
   const user = cachedUser;
-  if (!user) return { ok: false, reason: 'not_logged_in' };
+  if (!user) return { ok: false, reason: 'not_logged_in', error: 'আগে লগইন করো।' };
   const p = cachedPlan;
   if (!p || p.plan !== 'lifetime') return { ok: true, reason: 'not_paid' };
-  const deviceId = getDeviceId();
+  const deviceId = await ensureDeviceId();
   try {
     const data = await api('/devices/register', { method: 'POST', body: JSON.stringify({ deviceId }) });
-    // refresh plan
     await bootstrap();
     return data;
   } catch (e) {
-    if (e.status === 409) return { ok: false, reason: 'device_limit' };
-    return { ok: false, reason: e.message };
+    return { ok: false, reason: (e.data && e.data.reason) || 'error', error: e.message || 'ডিভাইস যোগ করা যায়নি' };
   }
 }
 
 export async function removeDevice(devId) {
   const user = cachedUser;
-  if (!user) return;
+  if (!user) return { ok: false, error: 'আগে লগইন করো।' };
   try {
     await api('/devices/remove', { method: 'POST', body: JSON.stringify({ deviceId: devId }) });
     await bootstrap();
-  } catch { /* ignore */ }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: (e.data && e.data.reason) || 'error', error: e.message || 'সরানো যায়নি' };
+  }
 }
 
+/* ---------- orders ---------- */
 export async function addOrder(order) {
-  try {
-    const deviceId = getDeviceId();
-    const data = await api('/orders', { method: 'POST', body: JSON.stringify(Object.assign({}, order || {}, { deviceId })) });
-    return data.order;
-  } catch (e) {
-    // fallback local-shaped
-    return Object.assign({ id: 'ord_' + Date.now().toString(36), createdAt: Date.now(), status: 'pending' }, order || {});
-  }
+  const deviceId = await ensureDeviceId();
+  const data = await api('/orders', { method: 'POST', body: JSON.stringify(Object.assign({}, order || {}, { deviceId })) });
+  return data; // { ok, order, autoActivated }
 }
 
 export async function getOrders() {
   try {
     const data = await api('/orders');
     return data.orders || [];
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
-// Admin/demo activation: verify an order by id
-export async function activatePlan(email, orderId) {
-  // Try server verify endpoint
+/* ---------- serial keys ---------- */
+export async function activateSerialKey(key) {
   try {
-    const deviceId = getDeviceId();
-    await api('/orders/' + encodeURIComponent(orderId) + '/verify', {
-      method: 'POST',
-      body: JSON.stringify({ status: 'verified', deviceId }),
-    });
+    const deviceId = await ensureDeviceId();
+    const data = await api('/keys/activate', { method: 'POST', body: JSON.stringify({ key, deviceId }) });
     await bootstrap();
-    return getPlan().record;
+    return Object.assign({ ok: true }, data);
   } catch (e) {
-    // fallback: nothing
-    return null;
+    return { ok: false, error: e.message || 'কী চালু করা যায়নি', reason: e.data && e.data.reason };
   }
 }
 
+/* ---------- quota ---------- */
 export async function canExport() {
   const user = cachedUser;
-  if (!user) {
-    // guest treated as free? guests no server record; allow 1/day via local? Keep simple: require login
-    return { ok: true, reason: 'free' };
-  }
-  const deviceId = getDeviceId();
+  if (!user) return { ok: false, reason: 'not_logged_in' };
+  const deviceId = await ensureDeviceId();
   try {
     const data = await api('/quota?deviceId=' + encodeURIComponent(deviceId));
     return { ok: !!data.canExport, reason: data.reason };
-  } catch {
-    return { ok: true, reason: 'free' };
+  } catch (e) {
+    return { ok: false, reason: (e.data && e.data.reason) || 'error', error: e.message };
   }
 }
 
 export async function recordExport() {
   const user = cachedUser;
   if (!user) return;
-  const deviceId = getDeviceId();
+  const deviceId = await ensureDeviceId();
   try {
     await api('/quota/export', { method: 'POST', body: JSON.stringify({ deviceId }) });
   } catch { /* ignore */ }
 }
 
+/* ---------- cloud project sync ---------- */
+export async function listProjects() {
+  try {
+    const data = await api('/projects');
+    return data.projects || [];
+  } catch { return []; }
+}
+
+export async function saveProject(project) {
+  try {
+    const data = await api('/projects', { method: 'POST', body: JSON.stringify(project || {}) });
+    return { ok: true, project: data.project };
+  } catch (e) {
+    return { ok: false, error: e.message || 'সেভ ব্যর্থ' };
+  }
+}
+
+export async function loadProject(id) {
+  try {
+    const data = await api('/projects/' + encodeURIComponent(id));
+    return { ok: true, project: data.project };
+  } catch (e) {
+    return { ok: false, error: e.message || 'লোড ব্যর্থ' };
+  }
+}
+
+export async function deleteProject(id) {
+  try {
+    await api('/projects/' + encodeURIComponent(id), { method: 'DELETE' });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message || 'ডিলিট ব্যর্থ' };
+  }
+}
+
+/* ---------- brand kit ---------- */
 export async function getBrandKit() {
   try {
     const data = await api('/brandkit');
