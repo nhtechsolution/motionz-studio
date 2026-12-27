@@ -162,3 +162,26 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 export { render as renderNav };
+
+// 3D motion: gentle mouse parallax on hero stage (respects reduced motion)
+(function () {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!window.matchMedia('(pointer: fine)').matches) return;
+  const stage = document.getElementById('heroStage');
+  if (!stage) return;
+  let raf = 0, tx = 0, ty = 0, cx = 0, cy = 0;
+  window.addEventListener('mousemove', (e) => {
+    const r = stage.getBoundingClientRect();
+    const cx0 = r.left + r.width / 2;
+    const cy0 = r.top + r.height / 2;
+    tx = ((e.clientX - cx0) / (r.width / 2)) * 8;
+    ty = ((e.clientY - cy0) / (r.height / 2)) * 8;
+    if (!raf) raf = requestAnimationFrame(tick);
+  }, { passive: true });
+  function tick() {
+    cx += (tx - cx) * 0.08;
+    cy += (ty - cy) * 0.08;
+    stage.style.transform = 'rotateY(' + cx + 'deg) rotateX(' + (-cy) + 'deg)';
+    raf = (Math.abs(tx - cx) > 0.01 || Math.abs(ty - cy) > 0.01) ? requestAnimationFrame(tick) : 0;
+  }
+})();
