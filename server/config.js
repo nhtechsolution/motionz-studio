@@ -104,7 +104,9 @@ export function publicConfig(req) {
       rocket: process.env.PAYMENT_ROCKET || '',
       bank: process.env.PAYMENT_BANK || '',
     },
-    autoVerifyConfigured: !!process.env.PAYMENT_VERIFY_URL || !!process.env.BKASH_APP_KEY,
+    autoVerifyConfigured: !!process.env.PAYMENT_VERIFY_URL || !!process.env.BKASH_APP_KEY || !!(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWD),
     webhookConfigured: !!process.env.PAYMENT_WEBHOOK_SECRET,
+    gatewayConfigured: !!(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWD),
+    gatewaySandbox: !['0', 'false', 'live'].includes(String(process.env.SSLCOMMERZ_SANDBOX || '').trim().toLowerCase()),
   };
 }

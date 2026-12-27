@@ -25,6 +25,7 @@ router.get('/stats', (req, res) => {
       projects: one('SELECT COUNT(*) AS c FROM projects').c,
       devOtp: allowDevOtp(req),
       mailProvider: mailProvider() || 'none',
+      gatewayConfigured: !!(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWD),
     },
   });
 });

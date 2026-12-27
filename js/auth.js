@@ -232,6 +232,19 @@ export async function addOrder(order) {
   return data; // { ok, order, autoActivated }
 }
 
+// Start SSLCommerz hosted checkout (bKash / Nagad / cards). Returns { ok, gatewayUrl }.
+export async function startGatewayPayment(phone) {
+  try {
+    const user = cachedUser;
+    if (!user) return { ok: false, error: 'আগে Gmail দিয়ে লগইন করো।' };
+    const deviceId = await ensureDeviceId();
+    const data = await api('/payments/sslcommerz/start', { method: 'POST', body: JSON.stringify({ phone: phone || '', deviceId }) });
+    return Object.assign({ ok: true }, data);
+  } catch (e) {
+    return { ok: false, reason: e.data && e.data.reason, error: e.message || 'পেমেন্ট শুরু করা যায়নি' };
+  }
+}
+
 export async function getOrders() {
   try {
     const data = await api('/orders');

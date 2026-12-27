@@ -22,6 +22,7 @@ const PORT = (process.env.PORT && Number(process.env.PORT) > 0) ? Number(process
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/orders', orderRoutes);

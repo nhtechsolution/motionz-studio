@@ -6,6 +6,7 @@ import {
 import { requireAdmin, actorOf } from '../adminauth.js';
 import { activateOrder, rejectOrder } from '../activation.js';
 import { tryAutoVerify } from '../payments.js';
+import { reconcilePendingGatewayOrders } from './payments.js';
 import { cleanDeviceId } from '../util.js';
 
 const router = express.Router();
@@ -54,9 +55,10 @@ router.post('/', async (req, res) => {
   res.json({ ok: true, order: orderOut(order), autoActivated });
 });
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { user } = authFromReq(req);
   if (!user) return res.status(401).json({ ok: false, error: 'not_logged_in' });
+  try { await reconcilePendingGatewayOrders(user.id); } catch { /* keep pending */ }
   const rows = db.prepare('SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY created_at DESC').all(user.id, user.email);
   res.json({ ok: true, orders: rows.map(orderOut) });
 });

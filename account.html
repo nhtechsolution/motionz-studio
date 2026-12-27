@@ -73,6 +73,12 @@
         keyBox.innerHTML = '';
         return;
       }
+      const payParam = new URLSearchParams(location.search).get('payment');
+      const payBanner = payParam === 'success'
+        ? '<p class="notice ok">✅ পেমেন্ট সফল হয়েছে — লাইফটাইম প্ল্যান চালু হয়ে গেছে।</p>'
+        : (payParam && ['failed', 'fail', 'cancel', 'error'].includes(payParam)
+          ? '<p class="notice err">পেমেন্ট সম্পন্ন হয়নি। আবার চেষ্টা করো।</p>'
+          : '');
       const plan = getPlan();
       const devices = plan.record ? plan.record.devices || [] : [];
       const meta = (plan.record && plan.record.devicesMeta) || [];
@@ -89,6 +95,7 @@
       }).join('');
 
       box.innerHTML = `
+        ${payBanner}
         <p><b>ইমেইল:</b> ${esc(user.email)}</p>
         <p><b>ভূমিকা:</b> ${roleLabel(user.role)} ${isAdmin() ? ' · <a href="/admin.html">অ্যাডমিন প্যানেল</a>' : ''}</p>
         <p><b>প্ল্যান:</b> ${formatPlanName(plan.plan)} ${plan.plan === 'lifetime' ? '✅' : ''}${plan.record && plan.record.source === 'key' ? ' (সিরিয়াল কী — এই পিসিতে বাঁধা)' : ''}</p>

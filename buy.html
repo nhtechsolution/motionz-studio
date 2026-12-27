@@ -70,6 +70,17 @@
           <h2>কীভাবে কিনবে</h2>
         </div>
 
+        <div class="panel" style="max-width:640px;margin:0 auto 14px;display:none" id="onlinePay">
+          <h3 style="margin-top:0">💳 অনলাইনে পেমেন্ট করো (bKash / Nagad / কার্ড)</h3>
+          <p class="hint" style="margin-top:0">নিচের বাটনে চাপলে নিরাপদ পেমেন্ট পেজ খুলবে। সেখানে bKash বা Nagad বেছে নিয়ে পেমেন্ট শেষ করো — টাকা কাটার সাথে সাথেই তোমার অ্যাকাউন্টে লাইফটাইম প্ল্যান চালু হয়ে যাবে।</p>
+          <div class="field">
+            <label for="onlinePhone">তোমার নম্বর (bKash/Nagad নম্বর)</label>
+            <input type="text" id="onlinePhone" placeholder="01XXXXXXXXX" />
+          </div>
+          <button class="btn btn-violet btn-block" id="btnOnlinePay" type="button">৳ ৮৯৯ অনলাইনে পেমেন্ট করো</button>
+          <p class="notice" id="onlineNotice"></p>
+        </div>
+
         <div class="panel" style="max-width:640px;margin:0 auto 14px" id="payNumbers">
           <p class="hint" style="margin:0">পেমেন্ট নম্বর লোড হচ্ছে…</p>
         </div>
@@ -125,7 +136,7 @@
   </main>
 
   <script type="module">
-    import { getUser, addOrder, getDeviceId, bootstrap, activateSerialKey } from '/js/auth.js';
+    import { getUser, addOrder, getDeviceId, bootstrap, activateSerialKey, startGatewayPayment } from '/js/auth.js';
     import { renderNav } from '/js/nav.js';
 
     const $ = (id) => document.getElementById(id);
@@ -151,6 +162,9 @@
         if (n.nagad) rows.push(`<li><b>Nagad:</b> ${esc(n.nagad)} (Send Money)</li>`);
         if (n.rocket) rows.push(`<li><b>Rocket:</b> ${esc(n.rocket)} (Send Money)</li>`);
         if (n.bank) rows.push(`<li><b>ব্যাংক:</b> ${esc(n.bank)}</li>`);
+        if (c.gatewayConfigured) {
+          $('onlinePay').style.display = '';
+        }
         const note = c.autoVerifyConfigured
           ? 'অটো পেমেন্ট যাচাই চালু আছে — পেমেন্ট হলে প্ল্যান নিজে থেকেই চালু হবে।'
           : 'পেমেন্ট যাচাই করে অ্যাডমিন প্ল্যান চালু করবে (বা গেটওয়ে ওয়েবহুক অটো চালু করবে)।';
@@ -192,6 +206,24 @@
         notice.textContent = e.message || 'অর্ডার জমা দেওয়া যায়নি।';
         notice.className = 'notice err';
       }
+    });
+
+    $('btnOnlinePay').addEventListener('click', async () => {
+      const notice = $('onlineNotice');
+      await bootstrap();
+      if (!getUser()) {
+        notice.textContent = 'আগে উপরে 🔐 লগইন করো (একই Gmail দিয়ে), তারপর পেমেন্ট করো।';
+        notice.className = 'notice err';
+        return;
+      }
+      notice.textContent = 'পেমেন্ট পেজ খোলা হচ্ছে…'; notice.className = 'notice';
+      const r = await startGatewayPayment($('onlinePhone').value.trim());
+      if (!r.ok || !r.gatewayUrl) {
+        notice.textContent = r.error || 'পেমেন্ট পেজ খোলা যায়নি।';
+        notice.className = 'notice err';
+        return;
+      }
+      window.location.href = r.gatewayUrl;
     });
 
     $('btnRedeemKey').addEventListener('click', async () => {
